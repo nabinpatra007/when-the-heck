@@ -12,7 +12,14 @@ import {
   type Notices,
   type RoundResult,
 } from '../../shared/game';
-import { draw, score, champion, botPlan, type Entry } from './engine';
+import {
+  draw,
+  score,
+  champion,
+  botPlan,
+  isCorrectOrder,
+  type Entry,
+} from './engine';
 
 type Peer = Socket<Commands, ServerEvents>;
 type Player = Person & {
@@ -92,6 +99,7 @@ export function attachGame(
   function send(r: Room, event: Notices = 'room_updated') {
     for (const p of r.players)
       if (p.socket) {
+        const ownEntry = r.entries.get(p.id);
         const snapshot: Snapshot = {
           code: r.code,
           phase: r.phase,
@@ -116,7 +124,11 @@ export function attachGame(
             r.phase === 'playing'
               ? r.cards.map(({ id, title }) => ({ id, title }))
               : [],
-          ownOrder: r.entries.get(p.id)?.ids ?? [],
+          ownOrder: ownEntry?.ids ?? [],
+          ownCorrect:
+            r.phase === 'playing' && ownEntry
+              ? isCorrectOrder(ownEntry.ids, r.cards)
+              : null,
         };
         p.socket.emit(event, snapshot);
       }

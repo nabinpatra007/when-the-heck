@@ -7,10 +7,19 @@ export const tutorialCards = [
   { id: 'c', title: 'The Titanic sinks on its maiden voyage' },
   { id: 'd', title: 'Mary Shelley’s Frankenstein is first published' },
 ];
+export function Verdict({ correct }: { correct: boolean }) {
+  return (
+    <span className={'verdict ' + (correct ? 'right' : 'wrong')} role="status">
+      <b aria-hidden="true">{correct ? '✓' : '✕'}</b>
+      {correct ? 'Correct!' : 'Wrong!'}
+    </span>
+  );
+}
 export function Board({
   cards,
   initial,
   locked,
+  ownCorrect = null,
   disabled,
   submit,
   sound,
@@ -18,6 +27,7 @@ export function Board({
   cards: Card[];
   initial: string[];
   locked: boolean;
+  ownCorrect?: boolean | null;
   disabled: boolean;
   submit: (ids: string[]) => void;
   sound: boolean;
@@ -90,13 +100,17 @@ export function Board({
         <button disabled={closed || !ids.length} onClick={() => set([])}>
           Reset
         </button>
-        <button
-          className="primary"
-          disabled={closed || ids.length !== 4}
-          onClick={() => submit(ids)}
-        >
-          {locked ? 'Locked in!' : 'Lock it in!'}
-        </button>
+        {locked && ownCorrect !== null ? (
+          <Verdict correct={ownCorrect} />
+        ) : (
+          <button
+            className="primary"
+            disabled={closed || ids.length !== 4}
+            onClick={() => submit(ids)}
+          >
+            {locked ? 'Locked in!' : 'Lock it in!'}
+          </button>
+        )}
       </div>
     </>
   );
@@ -120,13 +134,13 @@ export function Reveal({ s }: { s: Snapshot }) {
   const mine = h.results.find((x) => x.id === s.you)!;
   return (
     <>
-      <h2 className={mine.correct ? '' : 'wobble'}>
-        {mine.correct
-          ? 'Heck yeah!'
-          : mine.time === null
-            ? 'Time flies!'
-            : 'What the heck?!'}
-      </h2>
+      {mine.time === null ? (
+        <h2>Time flies!</h2>
+      ) : (
+        <div className={mine.correct ? 'round-verdict' : 'round-verdict wobble'}>
+          <Verdict correct={mine.correct} />
+        </div>
+      )}
       <ol className="timeline">
         {h.cards.map((c, i) => (
           <li

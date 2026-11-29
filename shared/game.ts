@@ -86,6 +86,7 @@ export type Snapshot = {
   winner: string | null;
   forfeit: boolean;
   ownOrder: string[];
+  ownCorrect: boolean | null;
 };
 export type Notices =
   | 'room_updated'

@@ -40,21 +40,21 @@ export function draw(pool: EventRecord[], used: Set<string>, round: number) {
   return ordered.map((e) => ({ ...e, id: randomUUID() }));
 }
 export type Entry = { ids: string[]; time: number };
+export function isCorrectOrder(ids: string[], cards: EventRecord[]) {
+  const ordered = [...cards].sort((a, b) => a.year - b.year);
+  return ids.length === 4 && ids.every((id, i) => id === ordered[i]?.id);
+}
 export function score(
   ids: string[],
   entries: Map<string, Entry>,
   cards: EventRecord[],
   round: number,
 ): Result[] {
-  const sorted = [...cards].sort((a, b) => a.year - b.year).map((x) => x.id);
   const results = ids.map((id) => {
     const entry = entries.get(id);
     return {
       id,
-      correct:
-        !!entry &&
-        entry.ids.length === 4 &&
-        entry.ids.every((x, i) => x === sorted[i]),
+      correct: !!entry && isCorrectOrder(entry.ids, cards),
       time: entry?.time ?? null,
       order: entry?.ids ?? [],
       points: 0,

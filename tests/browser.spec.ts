@@ -33,7 +33,10 @@ test('two independent contestants finish a full match on mobile and desktop', as
     await expect(a.locator('.event')).toHaveCount(4, { timeout: 12000 });
     await expect(b.locator('.event')).toHaveCount(4);
     for (const page of [a, b]) {
-      await expect(page.getByRole('progressbar')).toHaveAttribute('max', '30000');
+      await expect(page.getByRole('progressbar')).toHaveAttribute(
+        'max',
+        '30000',
+      );
     }
     const names = await a.locator('.event strong').allTextContents();
     expect(names).toEqual(await b.locator('.event strong').allTextContents());
@@ -61,12 +64,20 @@ test('two independent contestants finish a full match on mobile and desktop', as
       await b.keyboard.press('Escape');
       await expect(b.locator('.stamp')).toHaveCount(0);
     }
-    for (const { i } of ordered) {
+    for (const { i } of r === 2 ? [...ordered].reverse() : ordered) {
       await a.locator('.event').nth(i).tap();
-      await b.keyboard.press('abcd'[i]);
     }
+    for (const { i } of ordered) await b.keyboard.press('abcd'[i]);
     await a.getByRole('button', { name: 'Lock it in!' }).click();
+    await expect(a.locator('.controls .verdict')).toContainText(
+      r === 2 ? 'Wrong!' : 'Correct!',
+    );
+    await expect(b.locator('.verdict')).toHaveCount(0);
     await b.keyboard.press('Enter');
+    await expect(a.locator('.round-verdict')).toContainText(
+      r === 2 ? 'Wrong!' : 'Correct!',
+    );
+    await expect(b.locator('.round-verdict')).toContainText('Correct!');
     await expect(a.locator('.timeline li')).toHaveCount(4);
     await expect(b.locator('.timeline li')).toHaveCount(4);
   }
@@ -87,7 +98,7 @@ test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
   await page.getByRole('button', { name: /How to play/ }).click();
   for (const i of [3, 1, 2, 0]) await page.locator('.event').nth(i).click();
   await page.getByRole('button', { name: 'Lock it in!' }).click();
-  await expect(page.getByText('Heck yeah!', { exact: true })).toBeVisible();
+  await expect(page.locator('dialog .verdict')).toContainText('Correct!');
   await page.getByRole('button', { name: 'Got it!' }).click();
   await page.getByRole('button', { name: /Beat the Bot/ }).click();
   await page.getByLabel('Contestant nickname').fill('Test');
@@ -133,7 +144,9 @@ test('two tabs in one browser profile stay in matchmaking until a different brow
     await p.goto(baseURL!);
     await p.getByRole('button', { name: /Quick Clash/ }).click();
     await p.getByLabel('Contestant nickname').fill('Player' + i);
-    await p.getByRole('button', { name: 'Find a rival →', exact: true }).click();
+    await p
+      .getByRole('button', { name: 'Find a rival →', exact: true })
+      .click();
     await expect(
       p.getByText('Searching for another human contestant…'),
     ).toBeVisible();

@@ -82,8 +82,10 @@ it('synchronizes, excludes solution data, rejects invalid/duplicate/stale answer
     await err;
   }
   const acc = next(a, 'submission_accepted');
+  const rivalView = next(b, 'opponent_submitted');
   a.emit('submit_answer', { round: 1, ids });
-  await acc;
+  expect((await acc).ownCorrect).toBe(false);
+  expect((await rivalView).ownCorrect).toBeNull();
   const dup = next(a, 'game_error');
   a.emit('submit_answer', { round: 1, ids });
   await dup;

@@ -584,6 +584,40 @@ form > .primary {
 .controls {
   margin-top: 16px;
 }
+.verdict {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 6px 12px;
+  border: 3px double currentColor;
+  outline: 2px solid var(--ink);
+  box-shadow: 3px 4px var(--ink);
+  font:
+    18px/1 Bungee,
+    sans-serif;
+  transform: rotate(-2deg);
+  animation: stamp 0.18s ease-out;
+}
+.verdict b {
+  font: 900 1.35em/1 sans-serif;
+}
+.verdict.right {
+  color: #fff6dd;
+  background: #246655;
+}
+.verdict.wrong {
+  color: #fff6dd;
+  background: #a52e27;
+}
+.controls .verdict {
+  margin-left: auto;
+}
+.round-verdict {
+  margin: 20px 0 14px;
+}
+.round-verdict .verdict {
+  font-size: 24px;
+}
 .controls .primary {
   margin-left: auto;
 }

@@ -8,7 +8,7 @@ import type {
   Notices,
 } from '../../shared/game';
 import { Landing, Sketch, type Mode } from './Landing';
-import { Board, Scoreboard, Reveal, tutorialCards } from './Board';
+import { Board, Scoreboard, Reveal, Verdict, tutorialCards } from './Board';
 import { play, unlock } from './sound';
 import '@fontsource/bungee/latin-400.css';
 import '@fontsource/space-mono/latin-700.css';
@@ -326,6 +326,7 @@ function App() {
                       cards={s.cards}
                       initial={s.ownOrder}
                       locked={!!me?.locked}
+                      ownCorrect={s.ownCorrect}
                       disabled={!online || remaining === 0 || busy}
                       sound={sound}
                       submit={(ids) => {
@@ -474,11 +475,7 @@ function App() {
             </p>
             {demo ? (
               <>
-                <h3>
-                  {demo.join('') === 'dbca'
-                    ? 'Heck yeah!'
-                    : 'Here’s the timeline'}
-                </h3>
+                <Verdict correct={demo.join('') === 'dbca'} />
                 <ol className="timeline">
                   {[
                     '1818 · Frankenstein is first published',
