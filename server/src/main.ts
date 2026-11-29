@@ -1,0 +1,69 @@
+import express from 'express';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { attachGame } from './rooms';
+if (process.loadEnvFile) {
+  try {
+    process.loadEnvFile();
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+}
+const app = express();
+app.disable('x-powered-by');
+const http = createServer(app);
+const play = Number(process.env.ROUND_MS ?? 15000);
+if (!Number.isInteger(play) || play < 1000 || play > 120000)
+  throw Error('ROUND_MS must be between 1000 and 120000');
+attachGame(http, JSON.parse(readFileSync('server/data/events.json', 'utf8')), {
+  play,
+  count: 3000,
+  reveal: 5000,
+  grace: 30000,
+});
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  next();
+});
+app.get('/health', (_req, res) => res.json({ ok: true }));
+if (process.argv[1]?.endsWith('.ts')) {
+  const { createServer } = await import('vite');
+  const vite = await createServer({
+    server: {
+      middlewareMode: true,
+      hmr: { server: http },
+      fs: {
+        strict: true,
+        allow: [
+          path.resolve('client'),
+          path.resolve('shared'),
+          path.resolve('node_modules'),
+        ],
+        deny: ['**/server/**', '**/.env*', '**/.git/**'],
+      },
+    },
+  });
+  app.use(vite.middlewares);
+} else {
+  app.use((_req, res, next) => {
+    res.setHeader(
+      'Content-Security-Policy',
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+    next();
+  });
+  const directory = path.resolve('dist/client');
+  app.use(express.static(directory));
+  app.get('/{*path}', (_req, res) =>
+    res.sendFile(path.join(directory, 'index.html')),
+  );
+}
+const portFlag = process.argv.indexOf('--port');
+const port = Number(
+  process.env.PORT ?? (portFlag >= 0 ? process.argv[portFlag + 1] : 3000),
+);
+http.listen(port, '0.0.0.0', () =>
+  console.log('When the Heck?! is on air on port', port),
+);

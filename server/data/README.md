@@ -1,0 +1,26 @@
+# The event bank
+
+The first edition has 417 verified cards, spanning 1066–2024 across 16 categories. Of these, 136 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
+
+## Add a card
+
+1. Open `server/data/events.json`. Copy an existing entry and give it a fresh stable ID. Do not encode its year in the ID or title.
+2. Write a short title, one short reveal fact, the historical year, category, geographic region, difficulty (`easy`, `medium` or `hard`) and an event-specific source link. Use `verificationStatus: "pending"` until you check the entry. The server deals only verified cards.
+3. Open the cited record and check the event wording, year and fact. For a catalogue or table, locate the named record. Distinguish an original launch from a rerelease, a first screening from a wide release, and an award's nominal year from the actual ceremony. Prefer a different event if sources conflict.
+4. Use whole years. Positive values represent CE and negative values represent BCE, excluding zero. The current bank uses CE exclusively. Include an optional ISO date only when a source establishes the exact day.
+5. Mark a checked card `verified`. Run `npm run validate`, then `npm test`. Commit the JSON and redeploy. No client data file needs updating.
+
+The validator checks required fields, IDs, titles, URLs, years, date consistency, difficulty, category, status and the count of verified cards. It checks the structure offline. Historical verification requires reading the cited record.
+
+## Source notes
+
+Original captions were written for this game. Individual records carry their own links. Verification used both institutional chronologies and published structured datasets. For the latter, titles, years and related fields were matched to the same source row. Clickable museum, film and competition records are supplied where available. A link to a table identifies the source through the name and year of the card.
+
+- Indian history, railways and UNESCO inscriptions use India's Press Information Bureau, the Gazette of India, Tata's company archive, ISRO and the Mani Bhavan Gandhi museum.
+- Space and invention milestones use NASA, the US National Park Service, the US National Archives and the Smithsonian. Web and personal computing milestones use CERN and the Computer History Museum.
+- Paintings use Tate's open catalogue. The selection excludes works with approximate or ranged dates and identifies the work by artist and title. [Tate collection data](https://github.com/tategallery/collection)
+- Indian film records are drawn from IMDb title records and WIPO's Indian film chronology. The release dataset was matched using the IMDb title ID. [Film metadata snapshot](https://github.com/devensinghbhagtani/Bollywood-Movie-Dataset)
+- Nobel prizes, Pixar releases, Olympic events, programming languages, meteorite falls and Eurovision finals use published TidyTuesday snapshots. The records include named winners, observed falls or releases. For Eurovision, only grand-final first-place entries were retained. [TidyTuesday data archives](https://github.com/rfordatascience/tidytuesday/tree/main/data)
+- Food, toy and brand milestones use McDonald’s, LEGO and Tata corporate timelines. Exploratory voyages use The Exploration Museum.
+
+For any correction, update the title, fact or date and retain the original ID. Set the card to pending while resolving a disputed year.

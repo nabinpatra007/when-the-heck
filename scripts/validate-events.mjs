@@ -1,0 +1,126 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const categories = new Set([
+  'World history',
+  'Indian history',
+  'Science and discoveries',
+  'Technology',
+  'Inventions',
+  'Business and brands',
+  'Sports',
+  'Cinema',
+  'Music',
+  'Pop culture',
+  'Space exploration',
+  'Art and literature',
+  'Geography and exploration',
+  'Internet history',
+  'Everyday objects',
+  'Food and beverages',
+]);
+
+/** Keep the catalog checker independent of the server and browser bundles. */
+export function validateEvents(records, minimumVerified = 300) {
+  if (!Array.isArray(records)) return ['The file must contain a JSON array.'];
+  const ids = new Set();
+  const titles = new Set();
+  const verifiedYears = new Set();
+  const errors = [];
+  let verified = 0;
+  for (const [index, row] of records.entries()) {
+    const issue = (message) =>
+      errors.push(`Row ${index + 1} (${row?.id ?? '?'}) — ${message}`);
+    if (!row || typeof row !== 'object' || Array.isArray(row)) {
+      issue('Expected an event object.');
+      continue;
+    }
+    for (const key of [
+      'id',
+      'title',
+      'category',
+      'difficulty',
+      'region',
+      'fact',
+      'sourceUrl',
+      'verificationStatus',
+    ]) {
+      if (typeof row[key] !== 'string' || !row[key].trim())
+        issue(`Missing or invalid ${key}.`);
+    }
+    if (!/^[a-z0-9_-]+$/i.test(row.id ?? ''))
+      issue('ID must use letters, numbers, hyphens or underscores.');
+    if (ids.has(row.id)) issue('Duplicate event ID.');
+    ids.add(row.id);
+    const title = String(row.title)
+      .normalize('NFKC')
+      .toLocaleLowerCase('en')
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (titles.has(title)) issue('Duplicate event title.');
+    titles.add(title);
+    if (
+      !Number.isInteger(row.year) ||
+      row.year === 0 ||
+      row.year > new Date().getUTCFullYear()
+    )
+      issue('Expected an integer historical year, excluding zero.');
+    if (row.date != null) {
+      const parsed = new Date(String(row.date) + 'T00:00:00.000Z');
+      if (
+        !/^\d{4}-\d{2}-\d{2}$/.test(row.date) ||
+        !Number.isFinite(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== row.date ||
+        parsed.getUTCFullYear() !== row.year
+      ) {
+        issue(
+          'Optional exact date must be an actual ISO date matching the event year.',
+        );
+      }
+    }
+    if (!categories.has(row.category)) issue('Unsupported category.');
+    if (!['easy', 'medium', 'hard'].includes(row.difficulty))
+      issue('Unsupported difficulty.');
+    if (!['pending', 'verified'].includes(row.verificationStatus))
+      issue('Unsupported verification status.');
+    if (
+      !URL.canParse(row.sourceUrl) ||
+      !['http:', 'https:'].includes(new URL(row.sourceUrl).protocol)
+    )
+      issue('Expected a source URL.');
+    if (row.verificationStatus === 'verified') {
+      verified++;
+      verifiedYears.add(row.year);
+    }
+  }
+  if (verified < minimumVerified)
+    errors.push(
+      `Only ${verified} verified records. At least ${minimumVerified} required.`,
+    );
+  if (verifiedYears.size < 4)
+    errors.push('Need four distinct verified years for a round.');
+  return errors;
+}
+
+if (
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+) {
+  try {
+    const file =
+      process.argv[2] ?? new URL('../server/data/events.json', import.meta.url);
+    const rows = JSON.parse(readFileSync(file, 'utf8'));
+    const problems = validateEvents(rows);
+    if (problems.length) throw new Error(problems.join('\n'));
+    const verified = rows.filter(
+      (row) => row.verificationStatus === 'verified',
+    ).length;
+    console.log(
+      `Event bank validated. ${verified} verified, ${rows.length - verified} pending, ${rows.length} total.`,
+    );
+  } catch (error) {
+    console.error(error.message);
+    process.exitCode = 1;
+  }
+}

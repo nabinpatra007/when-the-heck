@@ -1,0 +1,67 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 632 500">
+<defs>
+ <pattern id="dots" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(22)"><circle cx="2" cy="2" r="1.25" fill="#24211d"/></pattern>
+ <pattern id="scan" width="9" height="8" patternUnits="userSpaceOnUse"><path d="M0 7.4h9" stroke="#f6e7c3" opacity=".16" stroke-width="1"/></pattern>
+ <pattern id="shade" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(-28)"><path d="M0 0v7" stroke="#24211d" stroke-width="2"/></pattern>
+</defs>
+<g stroke="#24211d" stroke-linecap="round" stroke-linejoin="round">
+<!-- skid marks and the soft printed oval below the dancing feet -->
+<ellipse cx="318" cy="467" rx="109" ry="7" fill="url(#dots)" stroke="none" opacity=".57"/>
+<!-- legs, rubber hoses with a warm reflected edge -->
+<g fill="none" stroke-width="22"><path d="M254 338q9 42-35 69l-2 20"/><path d="M353 334q11 49 64 47l15 17"/></g>
+<g fill="none" stroke="#cb7746" stroke-width="4"><path d="M251 356q2 25-26 45"/><path d="M357 355q17 33 56 31"/></g>
+<!-- dancing shoes -->
+<path d="M202 414q10 5 24 1l5 10q4 17-3 24-6 9-30 11l-47 1q-28-3-28-17 2-16 29-20l37 3z" fill="#f4c542" stroke-width="6"/>
+<path d="M126 443q20 14 65 6 33-7 39-11l-1 13q-22 13-70 13-36 3-36-17z" fill="#f9e8c9" stroke-width="4"/>
+<path d="m200 415-8 9q14 8 31 2l4-10q-13 5-27-1z" fill="#f9e8c9" stroke-width="4"/>
+<path d="M133 437q7-8 18-9m23 1q4 2 6 8m4-9q4 2 6 7" fill="none" stroke-width="3"/>
+<g transform="rotate(-26 442 398)"><path d="M416 389q11 1 24-4 26-10 41 1 14 9 14 25-3 11-19 13l-54-1q-17-1-18-13z" fill="#f4c542" stroke-width="6"/>
+<path d="M405 407q8 8 36 8l36-2q13-2 18-10l1 10q-4 12-21 14l-55-2q-18-2-18-11z" fill="#f9e8c9" stroke-width="4"/>
+<path d="M413 383q8 6 19 2l7 7q-10 9-26 5z" fill="#f9e8c9" stroke-width="4"/><path d="M451 389q5 2 7 7m2-10q5 2 7 7" fill="none" stroke-width="3"/></g>
+<!-- arms -->
+<path d="M208 274q-40 40-78 25t-49-49" fill="none" stroke-width="22"/>
+<path d="M191 289q-68 41-101-32" fill="none" stroke="#cc7a4d" stroke-width="3.5"/>
+<path d="M426 253q58 1 74-40l10-31" fill="none" stroke-width="23"/>
+<path d="M444 255q47-5 62-56" fill="none" stroke="#cc7a4d" stroke-width="4"/>
+<!-- open presenting glove, fingers and wrist -->
+<path d="M73 253q13-12 23-16 6-2 10 5l3 8q0 6-11 9l-16 8q-4 2-8-4z" fill="#f6dfb2" stroke-width="5"/>
+<path d="M79 254q-17-1-25-13l-17-31q-4-10 2-13 5-2 10 5l11 16-12-32q-3-8 3-10 6-2 10 7l12 27-6-33q-2-9 4-10 7-1 9 8l6 31 2-18q2-10 8-8 6 3 4 13l-3 32q8-15 16-12 6 2 2 12l-8 19q-9 16-27 17z" fill="#fff0d2" stroke-width="5"/>
+<path d="M65 224q12-3 21 4m-5 12q0-8 9-17" fill="none" stroke-width="3"/>
+<!-- pointing white glove at right -->
+<path d="M493 186q10 3 27 8l8-13-26-10z" fill="#f6dfb2" stroke-width="5"/>
+<path d="M500 177q-16-14-15-24 1-11 11-12-1-9 10-11l7-35q2-9 9-8 7 1 5 12l-5 37 11-9q7-4 11 1 4 5-1 11l-13 15 8-3q10-3 12 4 3 7-7 13l-17 14q-11 7-26-5z" fill="#fff0d2" stroke-width="5"/>
+<path d="M505 131q-3 10 6 14m-16-4q0 10 9 14m18-17q-14 14-11 23" fill="none" stroke-width="3"/>
+<!-- chrome antenna, black wire core and glints -->
+<g transform="rotate(-6 310 241)">
+<path d="M280 140 219 63m87 77 59-91" stroke-width="8" fill="none"/><path d="M280 138 219 62m87 74 56-85" stroke="#f8e6bc" stroke-width="2.8" fill="none"/>
+<circle cx="217" cy="60" r="9" fill="#ed7940" stroke-width="4"/>
+<path d="m372 20 2 15 15 2-13 9 4 14-13-8-12 9 3-16-13-7 16-3 4-14z" fill="#f4c542" stroke-width="4"/>
+<path d="M267 143q1-20 26-22 24 1 29 23z" fill="#e6733d" stroke-width="5"/><path d="M277 133q6-7 15-7" stroke="#fbe5b6" fill="none" stroke-width="3"/>
+<!-- wrapped orange cabinet -->
+<path d="M199 132q19-5 45-3l139 5 41 15q13 5 15 22l-1 144q-1 17-15 24l-40 18-173-7q-19 0-24-19l-7-171q0-22 20-28z" fill="#ce5730" stroke-width="7"/>
+<path d="m380 138 45 16q10 5 9 17l-1 146q-2 11-16 17l-33 14z" fill="url(#dots)" opacity=".42" stroke="none"/>
+<path d="M204 132q11-4 26-3l141 5q25 1 27 25l-2 166q0 28-22 31l-160-6q-23 0-26-24l-8-168q0-23 24-26z" fill="#f5a24e" stroke-width="6"/>
+<path d="M202 139q6-4 25-4l137 5" fill="none" stroke="#ffe9bc" stroke-width="5"/>
+<path d="M199 303q-2 31 12 35l158 7q14 1 16-12" fill="none" stroke="#b95230" stroke-width="4"/>
+<!-- speaker grilles -->
+<g fill="none" stroke-width="4.5"><path d="m409 187 17 5m-17 5 17 5m-17 5 17 5m-17 5 17 5m-17 5 17 5m-17 5 17 5"/></g>
+<!-- molded case surround and teal glass -->
+<path d="M212 151q69-8 153 4 18 3 20 20 6 55-4 106-3 16-20 19-70 10-145-4-15-3-17-18-8-47-6-101 0-19 19-26z" fill="#fff0ce" stroke-width="5"/>
+<path d="M216 163q71-7 141 4 15 2 17 14 5 44-4 94-2 11-16 13-66 8-134-4-10-2-12-14-7-43-6-88 0-16 14-19z" fill="#408d83" stroke-width="5"/>
+<path d="M216 163q71-7 141 4 15 2 17 14 5 44-4 94-2 11-16 13-66 8-134-4-10-2-12-14-7-43-6-88 0-16 14-19z" fill="url(#scan)" stroke="none"/>
+<path d="M210 183q1-11 13-12l25-1m-38 24v7" stroke="#aed3b2" stroke-width="4.5" fill="none"/>
+<!-- eyebrows and rubber-hose pie-eyes -->
+<path d="M240 193q9-10 22-4m39-2q12-8 23 2" fill="none" stroke-width="5"/>
+<path d="M245 213q0-15 10-15 12 0 11 19l-11-1 8 6q-4 11-11 8-8-3-7-17zM302 211q0-16 10-16 12-1 11 19l-10 0 8 5q-4 12-12 8-7-3-7-16z" fill="#24211d" stroke-width="2"/>
+<path d="M242 242q41 14 88-9-6 30-39 36-29 5-49-27z" fill="#24211d" stroke-width="4"/>
+<path d="M250 245q34 8 73-8l-4 8q-32 13-63 7z" fill="#fff0d2" stroke="none"/>
+<path d="M275 264q9-12 23-8 8 0 12-3-12 15-35 11z" fill="#e57751" stroke="none"/>
+<path d="M232 242q4-7 11-7m84-6q6-2 11 4" fill="none" stroke-width="3"/>
+<!-- twin dials and retro perforated speaker panel -->
+<path d="M216 306q46-1 91 3v22l-88-3z" fill="url(#dots)" stroke-width="2.5"/>
+<circle cx="333" cy="320" r="13" fill="#e9d5ab" stroke-width="4"/><circle cx="367" cy="320" r="13" fill="#e9d5ab" stroke-width="4"/>
+<path d="m326 326 13-13m24 15 6-16" stroke-width="4"/>
+</g>
+<!-- motion lines -->
+<path d="m543 100 11-9m-11 20 18-6M54 269l-12-4m17 14-13 3m89 147-17 4m12-14-9 1" fill="none" stroke-width="3"/>
+</g></svg>

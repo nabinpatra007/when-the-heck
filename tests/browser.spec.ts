@@ -1,0 +1,146 @@
+import { test, expect } from '@playwright/test';
+import { readFileSync, readdirSync } from 'node:fs';
+import type { EventRecord } from '../shared/game';
+const bank: EventRecord[] = JSON.parse(
+  readFileSync('server/data/events.json', 'utf8'),
+);
+test('two independent contestants finish a full match on mobile and desktop', async ({
+  browser,
+  baseURL,
+}) => {
+  const m = await browser.newContext({
+      viewport: { width: 360, height: 740 },
+      isMobile: true,
+      hasTouch: true,
+    }),
+    d = await browser.newContext();
+  const a = await m.newPage(),
+    b = await d.newPage();
+  const failures: string[] = [];
+  for (const p of [a, b])
+    p.on('pageerror', (err) => failures.push(err.message));
+  await a.goto(baseURL!);
+  await a.getByRole('button', { name: /Beat Your Buddy/ }).click();
+  await a.getByLabel('Contestant nickname').fill('Anita');
+  await a.getByRole('button', { name: 'Create room →' }).click();
+  const room = await a.locator('.roomcode').innerText();
+  await b.goto(baseURL + '/?room=' + room);
+  await b.getByLabel('Contestant nickname').fill('Sam');
+  await b.getByRole('button', { name: 'Join room →' }).click();
+  await a.getByRole('button', { name: /I’m ready/ }).click();
+  await b.getByRole('button', { name: /I’m ready/ }).click();
+  for (let r = 1; r <= 5; r++) {
+    await expect(a.locator('.event')).toHaveCount(4, { timeout: 12000 });
+    await expect(b.locator('.event')).toHaveCount(4);
+    const names = await a.locator('.event strong').allTextContents();
+    expect(names).toEqual(await b.locator('.event strong').allTextContents());
+    const ordered = names
+      .map((name, i) => ({ i, year: bank.find((e) => e.title === name)!.year }))
+      .sort((a, b) => a.year - b.year);
+    if (r === 1) {
+      expect(
+        await a.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      expect(
+        (await a.getByRole('button', { name: 'Lock it in!' }).boundingBox())!.y,
+      ).toBeLessThan(690);
+      await expect(
+        a.getByRole('button', { name: 'Lock it in!' }),
+      ).toBeDisabled();
+      await b.keyboard.press('a');
+      await b.keyboard.press('c');
+      await b.keyboard.press('a');
+      await expect(b.locator('.stamp')).toHaveText('1');
+      await b.keyboard.press('Backspace');
+      await b.keyboard.press('d');
+      await b.keyboard.press('Escape');
+      await expect(b.locator('.stamp')).toHaveCount(0);
+    }
+    for (const { i } of ordered) {
+      await a.locator('.event').nth(i).tap();
+      await b.keyboard.press('abcd'[i]);
+    }
+    await a.getByRole('button', { name: 'Lock it in!' }).click();
+    await b.keyboard.press('Enter');
+    await expect(a.locator('.timeline li')).toHaveCount(4);
+    await expect(b.locator('.timeline li')).toHaveCount(4);
+  }
+  await expect(a.locator('.final')).toBeVisible({ timeout: 10000 });
+  await expect(b.locator('.final')).toBeVisible();
+  await expect(a.locator('.final tbody tr')).toHaveCount(7);
+  expect(failures).toEqual([]);
+  await m.close();
+  await d.close();
+});
+test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Mute sound' }).click();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Unmute sound' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: /How to play/ }).click();
+  for (const i of [3, 1, 2, 0]) await page.locator('.event').nth(i).click();
+  await page.getByRole('button', { name: 'Lock it in!' }).click();
+  await expect(page.getByText('Heck yeah!', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Got it!' }).click();
+  await page.getByRole('button', { name: /Beat the Bot/ }).click();
+  await page.getByLabel('Contestant nickname').fill('Test');
+  await page.getByRole('button', { name: 'hard', exact: true }).click();
+  await page.getByRole('button', { name: /Start showdown/ }).click();
+  await expect(page.locator('.event')).toHaveCount(4);
+  const hand = await page.locator('.event strong').allTextContents();
+  await page.reload();
+  await expect(page.locator('.event strong')).toHaveText(hand);
+  await expect(
+    page.getByText('Tick Tock (Bot)', { exact: true }),
+  ).toBeVisible();
+});
+test('production client ships neither event bank nor live solutions', async ({
+  request,
+}) => {
+  for (const path of [
+    '/server/data/events.json',
+    '/@fs/workspace/when-the-heck/server/data/events.json',
+  ]) {
+    const r = await request.get(path);
+    expect(await r.text()).not.toContain('verificationStatus');
+  }
+  for (const file of readdirSync('dist/client/assets').filter((x) =>
+    x.endsWith('.js'),
+  )) {
+    const source = readFileSync('dist/client/assets/' + file, 'utf8');
+    expect(source).not.toContain('verificationStatus');
+    expect(source).not.toContain(bank[0].id);
+  }
+});
+test('two tabs in one browser profile stay in matchmaking until a different browser joins', async ({
+  browser,
+  baseURL,
+}) => {
+  const profile = await browser.newContext();
+  const a = await profile.newPage(),
+    b = await profile.newPage();
+  for (const [i, p] of [a, b].entries()) {
+    await p.goto(baseURL!);
+    await p.getByRole('button', { name: /Quick Clash/ }).click();
+    await p.getByLabel('Contestant nickname').fill('Player' + i);
+    await p.getByRole('button', { name: 'Find a rival →', exact: true }).click();
+    await expect(
+      p.getByText('Searching for another human contestant…'),
+    ).toBeVisible();
+  }
+  await b.getByRole('button', { name: 'Cancel search' }).click();
+  const guest = await browser.newContext(),
+    c = await guest.newPage();
+  await c.goto(baseURL!);
+  await c.getByRole('button', { name: /Quick Clash/ }).click();
+  await c.getByLabel('Contestant nickname').fill('Guest');
+  await c.getByRole('button', { name: 'Find a rival →', exact: true }).click();
+  await expect(a.locator('.roster')).toContainText('Guest');
+  await expect(c.locator('.roster')).toContainText('Player0');
+  await guest.close();
+  await profile.close();
+});

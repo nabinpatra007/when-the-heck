@@ -1,0 +1,106 @@
+import { z } from 'zod';
+const name = z
+  .string()
+  .trim()
+  .min(1)
+  .max(20)
+  .regex(
+    /^[\p{L}\p{M}\p{N} ._'-]+$/u,
+    'Use letters, numbers, spaces or simple punctuation.',
+  );
+const code = z
+  .string()
+  .trim()
+  .toUpperCase()
+  .regex(/^[A-Z2-9]{6}$/);
+export const schemas = {
+  create_room: z
+    .object({ name, bot: z.enum(['easy', 'medium', 'hard']).optional() })
+    .strict(),
+  join_room: z.object({ name, code }).strict(),
+  find_match: z.object({ name }).strict(),
+  reconnect_player: z.object({ code, token: z.string().length(48) }).strict(),
+  submit_answer: z
+    .object({
+      round: z.number().int().min(1).max(5),
+      ids: z
+        .array(z.string().uuid())
+        .length(4)
+        .refine((v) => new Set(v).size === 4),
+    })
+    .strict(),
+  return_to_lobby: z.object({}).strict(),
+  player_ready: z.object({}).strict(),
+  request_rematch: z.object({}).strict(),
+  leave_room: z.object({}).strict(),
+  cancel_matchmaking: z.object({}).strict(),
+};
+export type Commands = {
+  [K in keyof typeof schemas]: (data: z.input<(typeof schemas)[K]>) => void;
+};
+export type Card = { id: string; title: string };
+export type EventRecord = Card & {
+  year: number;
+  date?: string | null;
+  category: string;
+  difficulty: string;
+  region: string;
+  fact: string;
+  sourceUrl: string;
+  verificationStatus: string;
+};
+export type Person = {
+  id: string;
+  name: string;
+  bot: boolean;
+  online: boolean;
+  ready: boolean;
+  score: number;
+  locked: boolean;
+};
+export type Result = {
+  id: string;
+  points: number;
+  correct: boolean;
+  time: number | null;
+  order: string[];
+};
+export type RoundResult = {
+  round: number;
+  cards: (Card & { year: number; initialPosition: number })[];
+  fact: string;
+  source: string;
+  results: Result[];
+};
+export type Snapshot = {
+  phase: 'lobby' | 'countdown' | 'playing' | 'results' | 'final';
+  code: string;
+  you: string;
+  players: Person[];
+  round: number;
+  now: number;
+  deadline: number;
+  start: number;
+  cards: Card[];
+  history: RoundResult[];
+  winner: string | null;
+  forfeit: boolean;
+  ownOrder: string[];
+};
+export type Notices =
+  | 'room_updated'
+  | 'player_joined'
+  | 'match_found'
+  | 'countdown_started'
+  | 'round_started'
+  | 'opponent_submitted'
+  | 'submission_accepted'
+  | 'round_ended'
+  | 'scores_updated'
+  | 'match_ended'
+  | 'player_disconnected';
+export type ServerEvents = Record<Notices, (s: Snapshot) => void> & {
+  room_created: (v: { code: string; token: string }) => void;
+  queued: () => void;
+  game_error: (v: { message: string; expired?: boolean }) => void;
+};

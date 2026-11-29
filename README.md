@@ -1,1 +1,103 @@
-# when-the-heck
+# When the Heck?!
+
+**Think Fast. Beat the Past.** A two-player browser game about which event happened first. Tap four events in chronological order and lock in before the buzzer. A match lasts five rounds and the last one is worth double.
+
+![The orange game-show poster, television mascot and three game modes](assets/game-preview.webp)
+
+## Play on your computer
+
+Install **Node.js 22.12 or later** (the current LTS is a good choice). Download the project from the green **Code → Download ZIP** button on GitHub and unzip it, or clone the repository with Git. Open a terminal in the folder that contains `package.json`. On Windows, opening that folder in File Explorer, typing `powershell` in the address bar and pressing Enter opens a terminal there.
+
+```sh
+npm install
+npm run dev
+```
+
+Open **http://localhost:3000** in your browser. Keep the terminal open while playing. Press Ctrl+C to stop. Running the production version locally uses these commands after installation.
+
+```sh
+npm run build
+npm start
+```
+
+- **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
+- **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to a computer opponent. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
+- **Beat the Bot** starts a five-round game against an identified computer opponent. Easy, medium and hard change both response time and accuracy.
+- **How to play** opens an untimed practice round with four example cards. The sound button saves your preference on this device. The game respects your browser’s reduced-motion setting.
+
+A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
+
+## On the clock
+
+Tap the cards in order from oldest to newest. A selected card keeps its place and gains a rank stamp. Tap it again to remove it. Undo removes the last selection and Reset clears all four. Keyboard controls are A–D, Backspace, Escape and Enter. Press **Lock it in!** after choosing all four. Both contestants receive the same four cards in the same order.
+
+Each round opens after a three-second countdown and lasts up to 15 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
+
+Results display for five seconds. The reveal shows the actual years, each submission as a sequence of positions in the revealed timeline, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
+
+Refresh in the same tab to reclaim your seat. A temporary connection loss starts a 30-second grace period while round clocks continue. An explicit departure forfeits immediately. A player still disconnected after the grace period forfeits an ongoing match. A completed result stands. After a forfeit the winner can reopen the lobby using the same code. After a normal match both players can request another game in the room.
+
+## Put it on Railway
+
+1. Sign in to Railway. Select **New Project → Deploy from GitHub repo**. If the private repository is missing, configure Railway’s GitHub app and give it access to **nabinpatra007/when-the-heck**. Railway access is separate from Codex access.
+2. Select the repository and the **main** branch. Leave the service root at the repository root. The included `railway.json` configures a single Railpack service, the build command `npm run build`, start command `npm start` and health check `/health`.
+3. In the service’s **Settings → Networking**, generate a public domain. Railway supplies `PORT`. Let it detect the port or select the service’s listening port if prompted.
+4. Under **Variables**, set `PUBLIC_ORIGIN` to the exact public HTTPS origin, without a trailing slash. Deploy the change. Open the generated domain and try a bot round, then send a private room invitation to another device.
+5. To update, push changes to the connected branch with automatic deployments enabled, or deploy the latest commit in Railway. A restart ends active rooms. Schedule updates between matches.
+
+Railway manages TLS and proxies Socket.IO on the same origin as the page. Use one replica and disable sleeping for uninterrupted games. Hosting availability and pricing depend on your Railway account.
+
+### Configuration
+
+A local `.env` in the project root is loaded on startup. Copy `.env.example` to create one if needed. No keys or paid APIs are required.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| PORT | 3000 | HTTP and Socket.IO listener on all interfaces. Railway supplies this automatically. |
+| PUBLIC_ORIGIN | Incoming request host | Set to the public origin for production browser handshake checks and HTTPS device cookies. |
+| ROUND_MS | 15000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 15000. |
+| CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
+
+## Files and edits
+
+| Location | What it controls |
+| --- | --- |
+| client/src/Landing.tsx, client/src/style.css | Poster, mode cards, responsive layout and animations. Edit the color variables at the beginning of the stylesheet to change the palette. |
+| client/src/main.tsx, client/src/Board.tsx | Tutorial, lobby, game board, scoreboards, results, socket subscriptions and navigation. |
+| client/src/sound.ts | Short synthesized arcade sounds. |
+| client/public, assets | Television mascot, favicon, font licenses, editable mascot vector and preview image. Fonts are served locally. |
+| shared/game.ts | Public TypeScript types and runtime validation for inbound game commands. |
+| server/src/main.ts | Express entry point, Vite dev middleware, production static files and health check. |
+| server/src/rooms.ts | Room membership, matchmaking, lifecycle timers, reconnect tokens and filtered player snapshots. |
+| server/src/engine.ts | Question selection, scoring, tie-breaks and computer difficulty. Change scoring here and update the corresponding tests. |
+| server/data/events.json | Server-only historical event bank. |
+| scripts/validate-events.mjs, tests | Catalog checks, rules tests, real Socket.IO client integration tests and Playwright browser tests. |
+
+The first edition includes **417 verified events**, including **136 tied to India**, spanning **1066–2024** and all 16 categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
+
+## Run the checks
+
+```sh
+npm run validate
+npm run typecheck
+npm run lint
+npm test
+npm run build
+npx playwright install chromium
+npm run test:e2e
+```
+
+The browser tests launch a temporary production server on port 4317. On Linux CI, Playwright also offers `npx playwright install --with-deps chromium` for hosts missing browser libraries. The entire two-player match test exercises actual countdowns and result screens. The private bank is used by the test runner to rank cards, independently of both browser clients.
+
+## Troubleshooting and limits
+
+- **The terminal cannot find npm**. Install Node.js, close and reopen the terminal, then run `node -v` and `npm -v`.
+- **Port is busy**. Stop the previous game process or set a different `PORT` in `.env`.
+- **A friend cannot connect**. Use the deployed HTTPS domain or a reachable LAN address in the invite. Check that `PUBLIC_ORIGIN` matches your browser’s origin exactly.
+- **Room expired or full**. A room holds two players. Reload the original tab to reconnect with its private seat token. Use a fresh room after a service restart.
+- **Nobody appears in Quick Clash**. A different browser profile must be actively searching at the same time. A ten-minute search expiry clears stale entries. The computer option is available immediately.
+- **Production build cannot find Vite or TypeScript**. Install development dependencies for the build step. The finished Express process uses the production dependencies.
+- **Single-server scope**. Rooms, queues and reconnect tokens live in memory. Idle lobby/final rooms expire after approximately one hour. Browser storage holds nickname, sound preference and a tab-scoped reconnect token. Nicknames can repeat. Separate profiles or devices can belong to the same human.
+- **Deployment confidence**. Automated checks cover Chromium on desktop and a 360-pixel mobile viewport. Real-device Safari testing and load testing are separate release checks.
+
+To scale beyond one server, centralize authoritative room state, queue pairing, reconnect ownership and deadline scheduling in a shared store with atomic updates. Add a Redis Socket.IO adapter for cross-instance delivery and configure sticky routing if retaining HTTP polling. PostgreSQL can hold event revisions, accounts and match history. The current client projection and scoring functions can continue to serve those features.

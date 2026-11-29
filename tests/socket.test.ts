@@ -1,0 +1,166 @@
+import { beforeEach, afterEach, it, expect } from 'vitest';
+import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { io, type Socket } from 'socket.io-client';
+import { attachGame } from '../server/src/rooms';
+import type { Snapshot, ServerEvents, Commands } from '../shared/game';
+const bank = JSON.parse(readFileSync('server/data/events.json', 'utf8'));
+let game: ReturnType<typeof attachGame>, url: string;
+const clients: Socket<ServerEvents, Commands>[] = [];
+beforeEach(async () => {
+  const http = createServer();
+  game = attachGame(http, bank, {
+    count: 35,
+    play: 350,
+    reveal: 60,
+    grace: 400,
+  });
+  await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok));
+  url = 'http://127.0.0.1:' + (http.address() as AddressInfo).port;
+});
+afterEach(async () => {
+  clients.splice(0).forEach((s) => s.close());
+  await game.close();
+});
+async function client() {
+  const s: Socket<ServerEvents, Commands> = io(url, {
+    autoConnect: false,
+    transports: ['websocket'],
+    reconnection: false,
+  });
+  clients.push(s);
+  await new Promise<void>((ok) => {
+    s.once('connect', ok);
+    s.connect();
+  });
+  return s;
+}
+function next<K extends keyof ServerEvents>(
+  s: Socket<ServerEvents, Commands>,
+  event: K,
+): Promise<Parameters<ServerEvents[K]>[0]> {
+  return new Promise((resolve) =>
+    (s.once as (ev: K, f: (v: Parameters<ServerEvents[K]>[0]) => void) => void)(
+      event,
+      resolve,
+    ),
+  );
+}
+async function pair() {
+  const a = await client(),
+    b = await client();
+  const created = next(a, 'room_created');
+  a.emit('create_room', { name: 'Ada' });
+  const seat = await created;
+  const joined = next(b, 'player_joined');
+  b.emit('join_room', { code: seat.code, name: 'Mira' });
+  await joined;
+  return { a, b, seat };
+}
+it('synchronizes, excludes solution data, rejects invalid/duplicate/stale answers and expires at deadline', async () => {
+  const { a, b } = await pair(),
+    pa = next(a, 'round_started'),
+    pb = next(b, 'round_started');
+  a.emit('player_ready', {});
+  b.emit('player_ready', {});
+  const [sa, sb] = await Promise.all([pa, pb]);
+  expect(sa.cards).toEqual(sb.cards);
+  expect(sa.deadline).toBe(sb.deadline);
+  expect(sa.history).toEqual([]);
+  sa.cards.forEach((c) =>
+    expect(Object.keys(c).sort()).toEqual(['id', 'title']),
+  );
+  const ids = sa.cards.map((c) => c.id);
+  for (const v of [
+    { round: 2, ids },
+    { round: 1, ids: [ids[0], ...ids.slice(0, 3)] },
+    { round: 1, ids: [crypto.randomUUID(), ...ids.slice(1)] },
+  ]) {
+    const err = next(a, 'game_error');
+    a.emit('submit_answer', v);
+    await err;
+  }
+  const acc = next(a, 'submission_accepted');
+  a.emit('submit_answer', { round: 1, ids });
+  await acc;
+  const dup = next(a, 'game_error');
+  a.emit('submit_answer', { round: 1, ids });
+  await dup;
+  const end = await next(b, 'round_ended');
+  expect(end.history[0].results.find((p) => p.id === end.you)?.time).toBe(null);
+  const late = next(b, 'game_error');
+  b.emit('submit_answer', { round: 1, ids });
+  await late;
+});
+it('restores the same seat, enforces both ready and handles forfeit', async () => {
+  const { a, b, seat } = await pair();
+  const off = next(b, 'player_disconnected');
+  a.close();
+  await off;
+  const c = await client();
+  const back = next(c, 'room_updated');
+  c.emit('reconnect_player', seat);
+  const s = await back;
+  expect(s.players).toHaveLength(2);
+  expect(s.phase).toBe('lobby');
+  const begin = next(c, 'round_started');
+  b.emit('player_ready', {});
+  c.emit('player_ready', {});
+  await begin;
+  const end = next(b, 'room_updated');
+  c.close();
+  expect((await end).forfeit).toBe(true);
+  const lobby = next(b, 'room_updated');
+  b.emit('return_to_lobby', {});
+  const restored = await lobby;
+  expect(restored.phase).toBe('lobby');
+  expect(restored.code).toBe(seat.code);
+  expect(restored.players).toHaveLength(1);
+});
+it('cancels matchmaking and pairs only waiting sockets', async () => {
+  const a = await client(),
+    b = await client(),
+    c = await client();
+  const q = next(a, 'queued');
+  a.emit('find_match', { name: 'A' });
+  await q;
+  a.emit('cancel_matchmaking', {});
+  await new Promise((ok) => setTimeout(ok, 15));
+  const qb = next(b, 'queued');
+  b.emit('find_match', { name: 'B' });
+  await qb;
+  const found = next(b, 'match_found');
+  c.emit('find_match', { name: 'C' });
+  expect((await found).players.map((p) => p.name)).toEqual(['B', 'C']);
+});
+it('finishes all five rounds, caps scores and accepts a mutual rematch in the same room', async () => {
+  const { a, b, seat } = await pair();
+  const snapshots: Snapshot[] = [];
+  for (const p of [a, b])
+    p.on('round_started', (s) => {
+      if (p === a) snapshots.push(s);
+      const year = (title: string) =>
+        bank.find((e: { title: string }) => e.title === title).year;
+      p.emit('submit_answer', {
+        round: s.round,
+        ids: [...s.cards]
+          .sort((x, y) => year(x.title) - year(y.title))
+          .map((x) => x.id),
+      });
+    });
+  const final = next(a, 'match_ended');
+  a.emit('player_ready', {});
+  b.emit('player_ready', {});
+  const s = await final;
+  expect(s.history).toHaveLength(5);
+  expect(s.players.map((p) => p.score)).toEqual([60, 60]);
+  expect(snapshots).toHaveLength(5);
+  const rematch = next(a, 'round_started');
+  a.emit('request_rematch', {});
+  b.emit('request_rematch', {});
+  const again = await rematch;
+  expect(again.code).toBe(seat.code);
+  expect(again.history).toHaveLength(0);
+  expect(again.round).toBe(1);
+});

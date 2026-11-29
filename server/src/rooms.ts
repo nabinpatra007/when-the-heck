@@ -1,0 +1,478 @@
+import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import type { Server as HttpServer } from 'node:http';
+import { Server, type Socket } from 'socket.io';
+import { z } from 'zod';
+import {
+  schemas,
+  type Commands,
+  type ServerEvents,
+  type Person,
+  type Snapshot,
+  type EventRecord,
+  type Notices,
+  type RoundResult,
+} from '../../shared/game';
+import { draw, score, champion, botPlan, type Entry } from './engine';
+
+type Peer = Socket<Commands, ServerEvents>;
+type Player = Person & {
+  key: string;
+  token: string;
+  socket?: Peer;
+  grace?: NodeJS.Timeout;
+};
+type Room = {
+  code: string;
+  phase: Snapshot['phase'];
+  players: Player[];
+  round: number;
+  start: number;
+  deadline: number;
+  cards: EventRecord[];
+  used: Set<string>;
+  entries: Map<string, Entry>;
+  history: RoundResult[];
+  timer?: NodeJS.Timeout;
+  botTimer?: NodeJS.Timeout;
+  botLevel?: 'easy' | 'medium' | 'hard';
+  winner: string | null;
+  forfeit: boolean;
+  created: number;
+};
+export function attachGame(
+  http: HttpServer,
+  bank: EventRecord[],
+  timing = { play: 15000, count: 3000, reveal: 5000, grace: 30000 },
+) {
+  const io = new Server<Commands, ServerEvents>(http, {
+    maxHttpBufferSize: 4096,
+    allowRequest: (req, cb) => {
+      const origin = req.headers.origin;
+      try {
+        cb(
+          null,
+          !origin ||
+            (process.env.PUBLIC_ORIGIN
+              ? origin === process.env.PUBLIC_ORIGIN
+              : new URL(origin).host === req.headers.host),
+        );
+      } catch {
+        cb(null, false);
+      }
+    },
+  });
+  const secret = randomBytes(32),
+    sign = (id: string) =>
+      createHmac('sha256', secret).update(id).digest('hex');
+  const keys = new WeakMap<object, string>();
+  io.engine.on('initial_headers', (headers, req) => {
+    const raw = (req.headers.cookie ?? '').match(
+      /(?:^|; )wth_device=([a-f0-9]{32})\.([a-f0-9]{64})(?:;|$)/,
+    );
+    const id =
+      raw && sign(raw[1]) === raw[2] ? raw[1] : randomBytes(16).toString('hex');
+    keys.set(req, id);
+    headers['set-cookie'] = [
+      `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${process.env.PUBLIC_ORIGIN?.startsWith('https:') ? '; Secure' : ''}`,
+    ];
+  });
+  const rooms = new Map<string, Room>(),
+    members = new Map<string, Room>(),
+    queue = new Map<Peer, { key: string; name: string; joined: number }>(),
+    rate = new Map<string, { n: number; end: number }>();
+  function clean(r: Room) {
+    clearTimeout(r.timer);
+    clearTimeout(r.botTimer);
+    for (const p of r.players) {
+      clearTimeout(p.grace);
+      if (p.socket) members.delete(p.socket.id);
+    }
+    rooms.delete(r.code);
+  }
+  function send(r: Room, event: Notices = 'room_updated') {
+    for (const p of r.players)
+      if (p.socket) {
+        const snapshot: Snapshot = {
+          code: r.code,
+          phase: r.phase,
+          you: p.id,
+          round: r.round,
+          now: Date.now(),
+          start: r.start,
+          deadline: r.deadline,
+          history: r.history,
+          winner: r.winner,
+          forfeit: r.forfeit,
+          players: r.players.map(({ id, name, bot, ready, score, online }) => ({
+            id,
+            name,
+            bot,
+            ready,
+            score,
+            online,
+            locked: r.entries.has(id),
+          })),
+          cards:
+            r.phase === 'playing'
+              ? r.cards.map(({ id, title }) => ({ id, title }))
+              : [],
+          ownOrder: r.entries.get(p.id)?.ids ?? [],
+        };
+        p.socket.emit(event, snapshot);
+      }
+  }
+  function finishRound(r: Room) {
+    if (r.phase !== 'playing') return;
+    clearTimeout(r.botTimer);
+    clearTimeout(r.timer);
+    r.phase = 'results';
+    const results = score(
+      r.players.map((p) => p.id),
+      r.entries,
+      r.cards,
+      r.round,
+    );
+    results.forEach((v) => {
+      r.players.find((p) => p.id === v.id)!.score += v.points;
+    });
+    const fact = r.cards[randomInt(4)];
+    r.history.push({
+      round: r.round,
+      results,
+      cards: [...r.cards]
+        .sort((a, b) => a.year - b.year)
+        .map(({ id, year, title }) => ({
+          id,
+          year,
+          title,
+          initialPosition: r.cards.findIndex((c) => c.id === id),
+        })),
+      fact: fact.fact,
+      source: fact.sourceUrl,
+    });
+    r.deadline = Date.now() + timing.reveal;
+    send(r, 'round_ended');
+    send(r, 'scores_updated');
+    r.timer = setTimeout(() => {
+      if (r.round === 5) {
+        r.phase = 'final';
+        r.winner = champion(
+          r.players.map((p) => p.id),
+          r.history,
+        );
+        r.players.forEach((p) => (p.ready = p.bot));
+        send(r, 'match_ended');
+      } else countdown(r);
+    }, timing.reveal);
+  }
+  function accept(r: Room, p: Player, ids: string[]) {
+    const now = Date.now();
+    if (
+      r.phase !== 'playing' ||
+      now >= r.deadline ||
+      r.entries.has(p.id) ||
+      ids.some((id) => !r.cards.some((c) => c.id === id))
+    )
+      throw Error('That answer can no longer be accepted.');
+    r.entries.set(p.id, { ids, time: now - r.start });
+    send(r, 'submission_accepted');
+    send(r, 'opponent_submitted');
+    if (r.entries.size === 2) finishRound(r);
+  }
+  function countdown(r: Room) {
+    r.round++;
+    r.entries.clear();
+    r.cards = draw(bank, r.used, r.round);
+    r.phase = 'countdown';
+    r.start = Date.now() + timing.count;
+    r.deadline = r.start + timing.play;
+    send(r, 'countdown_started');
+    r.timer = setTimeout(() => {
+      r.phase = 'playing';
+      send(r, 'round_started');
+      r.timer = setTimeout(
+        () => finishRound(r),
+        Math.max(0, r.deadline - Date.now()),
+      );
+      const bot = r.players.find((p) => p.bot);
+      if (bot) {
+        const plan = botPlan(r.botLevel!, r.cards);
+        r.botTimer = setTimeout(
+          () => {
+            if (r.phase === 'playing' && Date.now() < r.deadline)
+              accept(r, bot, plan.ids);
+          },
+          (plan.delay * timing.play) / 15000,
+        );
+      }
+    }, timing.count);
+  }
+  function player(name: string, key: string, socket?: Peer): Player {
+    return {
+      id: randomUUID(),
+      name,
+      key,
+      socket,
+      token: randomBytes(24).toString('hex'),
+      bot: !socket,
+      ready: !socket,
+      online: true,
+      score: 0,
+      locked: false,
+    };
+  }
+  function join(r: Room, p: Player) {
+    r.players.push(p);
+    if (p.socket) {
+      members.set(p.socket.id, r);
+      p.socket.emit('room_created', { code: r.code, token: p.token });
+    }
+    send(r, 'player_joined');
+  }
+  function room() {
+    let code = '';
+    do {
+      code = Array.from(
+        { length: 6 },
+        () => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[randomInt(32)],
+      ).join('');
+    } while (rooms.has(code));
+    const r: Room = {
+      code,
+      phase: 'lobby',
+      players: [],
+      round: 0,
+      start: 0,
+      deadline: 0,
+      cards: [],
+      used: new Set(),
+      entries: new Map(),
+      history: [],
+      winner: null,
+      forfeit: false,
+      created: Date.now(),
+    };
+    rooms.set(code, r);
+    return r;
+  }
+  function depart(r: Room, p: Player) {
+    clearTimeout(p.grace);
+    if (p.socket) members.delete(p.socket.id);
+    if (r.phase === 'lobby') {
+      r.players = r.players.filter((x) => x !== p);
+      r.players.forEach((x) => (x.ready = x.bot));
+    } else {
+      p.online = false;
+      p.socket = undefined;
+      if (r.phase !== 'final') {
+        clearTimeout(r.timer);
+        clearTimeout(r.botTimer);
+        r.phase = 'final';
+        r.winner = r.players.find((x) => x !== p)!.id;
+        r.forfeit = true;
+      }
+      p.token = '';
+    }
+    if (r.players.every((x) => !x.online || x.bot)) clean(r);
+    else send(r);
+  }
+  const sweep = setInterval(() => {
+    const now = Date.now();
+    for (const [k, v] of rate) if (v.end < now) rate.delete(k);
+    for (const [socket, entry] of queue)
+      if (now - entry.joined > 600000) {
+        queue.delete(socket);
+        socket.emit('game_error', {
+          message: 'Search expired. You can start a fresh search.',
+        });
+      }
+    for (const r of rooms.values())
+      if (
+        (r.phase === 'lobby' || r.phase === 'final') &&
+        now - r.created > 3600000
+      ) {
+        r.players.forEach((p) =>
+          p.socket?.emit('game_error', {
+            message: 'Room expired.',
+            expired: true,
+          }),
+        );
+        clean(r);
+      }
+  }, 60000);
+  sweep.unref();
+  io.on('connection', (s) => {
+    const key = keys.get(s.request) ?? s.id;
+    function action<K extends keyof Commands>(
+      event: K,
+      fn: (v: z.output<(typeof schemas)[K]>) => void,
+    ) {
+      const handler = (raw: unknown) => {
+        try {
+          const bucket =
+            event === 'create_room' || event === 'find_match'
+              ? 'room'
+              : 'action';
+          const id = s.handshake.address + bucket;
+          let limit = rate.get(id);
+          if (!limit || limit.end < Date.now()) {
+            limit = { n: 0, end: Date.now() + 10000 };
+            rate.set(id, limit);
+          }
+          if (++limit.n > (bucket === 'room' ? 20 : 160))
+            throw Error('Please give the switchboard a moment.');
+          const v = schemas[event].safeParse(raw);
+          if (!v.success)
+            throw Error('Check your nickname, room code or selections.');
+          fn(v.data as z.output<(typeof schemas)[K]>);
+        } catch (err) {
+          s.emit('game_error', {
+            message:
+              err instanceof Error
+                ? err.message
+                : 'Unable to complete request.',
+            expired: event === 'reconnect_player',
+          });
+        }
+      };
+      // Socket.IO generic listener types cannot express the schema-to-event correlation.
+      (s.on as (name: K, cb: (raw: unknown) => void) => void)(event, handler);
+    }
+    function idle() {
+      if (members.has(s.id) || queue.has(s))
+        throw Error('Leave your current room or queue first.');
+    }
+    function membership() {
+      const r = members.get(s.id),
+        p = r?.players.find((p) => p.socket === s);
+      if (!r || !p) throw Error('Join a room first.');
+      return { r, p };
+    }
+    action('create_room', ({ name, bot }) => {
+      idle();
+      const r = room();
+      join(r, player(name, key, s));
+      if (bot) {
+        r.botLevel = bot;
+        join(r, player('Tick Tock (Bot)', 'bot'));
+        r.players[0].ready = true;
+        countdown(r);
+      }
+    });
+    action('join_room', ({ code, name }) => {
+      idle();
+      const r = rooms.get(code);
+      if (!r || r.phase !== 'lobby' || r.players.length >= 2)
+        throw Error('That room is full, expired or already playing.');
+      join(r, player(name, key, s));
+    });
+    action('find_match', ({ name }) => {
+      idle();
+      const match = [...queue].find(([, v]) => v.key !== key);
+      if (!match) {
+        queue.set(s, { name, key, joined: Date.now() });
+        s.emit('queued');
+        return;
+      }
+      const [other, v] = match;
+      queue.delete(other);
+      const r = room();
+      join(r, player(v.name, v.key, other));
+      join(r, player(name, key, s));
+      send(r, 'match_found');
+    });
+    action('cancel_matchmaking', () => {
+      queue.delete(s);
+    });
+    action('player_ready', () => {
+      const { p, r } = membership();
+      if (r.phase !== 'lobby') return;
+      p.ready = true;
+      send(r);
+      if (r.players.length === 2 && r.players.every((x) => x.ready && x.online))
+        countdown(r);
+    });
+    action('submit_answer', ({ ids, round }) => {
+      const { p, r } = membership();
+      if (round !== r.round) throw Error('Round changed.');
+      accept(r, p, ids);
+    });
+    action('request_rematch', () => {
+      const { p, r } = membership();
+      if (r.phase !== 'final' || r.players.some((x) => !x.online))
+        throw Error('Both players must be here for a rematch.');
+      p.ready = true;
+      if (r.players.every((x) => x.ready)) {
+        r.history = [];
+        r.used.clear();
+        r.round = 0;
+        r.winner = null;
+        r.forfeit = false;
+        r.players.forEach((x) => (x.score = 0));
+        countdown(r);
+      } else send(r);
+    });
+    action('return_to_lobby', () => {
+      const { r, p } = membership();
+      if (r.phase !== 'final' || !r.forfeit || r.winner !== p.id)
+        throw Error('Finish the match first.');
+      r.players = [p];
+      r.phase = 'lobby';
+      r.created = Date.now();
+      r.round = 0;
+      r.history = [];
+      r.cards = [];
+      r.used.clear();
+      r.entries.clear();
+      r.forfeit = false;
+      r.winner = null;
+      p.score = 0;
+      p.ready = false;
+      send(r);
+    });
+    action('leave_room', () => {
+      queue.delete(s);
+      const r = members.get(s.id);
+      if (r) depart(r, r.players.find((p) => p.socket === s)!);
+    });
+    action('reconnect_player', ({ token, code }) => {
+      idle();
+      const r = rooms.get(code),
+        p = r?.players.find((p) => p.token === token);
+      if (!r || !p) throw Error('Your previous seat has expired.');
+      if (p.socket && p.online) {
+        throw Error('This seat is open in another tab.');
+      }
+      clearTimeout(p.grace);
+      p.online = true;
+      p.socket = s;
+      members.set(s.id, r);
+      send(r);
+      if (
+        r.phase === 'lobby' &&
+        r.players.length === 2 &&
+        r.players.every((x) => x.online && x.ready)
+      )
+        countdown(r);
+    });
+    s.on('disconnect', () => {
+      queue.delete(s);
+      const r = members.get(s.id);
+      if (!r) return;
+      const p = r.players.find((x) => x.socket === s)!;
+      members.delete(s.id);
+      p.online = false;
+      p.socket = undefined;
+      send(r, 'player_disconnected');
+      p.grace = setTimeout(() => depart(r, p), timing.grace);
+    });
+  });
+  return {
+    io,
+    close: async () => {
+      clearInterval(sweep);
+      for (const r of rooms.values()) clean(r);
+      await io.close();
+    },
+  };
+}
