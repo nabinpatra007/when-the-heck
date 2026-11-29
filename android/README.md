@@ -5,7 +5,7 @@ The signed test APK opens the live Railway game inside Android System WebView. I
 ## Install on your phone
 
 1. On Android 8 or newer, sign in to GitHub with the account that can access this private repository.
-2. Open the [Android test release](https://github.com/nabinpatra007/when-the-heck/releases/tag/android-test-v1). Under **Assets**, tap **when-the-heck-android-test.apk**.
+2. Tap [Download the Android test APK](https://github.com/nabinpatra007/when-the-heck/raw/refs/heads/main/android/downloads/when-the-heck-android-test.apk).
 3. Open the download. If Android asks, allow your browser or Files app to install this download, then tap **Install** and **Open**.
 4. Tap **Beat the Bot** to test your first round. For multiplayer, create a room in the app and open the invitation in a browser on another device.
 
