@@ -6,6 +6,10 @@
 
 Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-logo.png) or [scalable SVG](client/public/question-tv.svg).
 
+## Test on Android
+
+[Download the signed device-test APK](https://github.com/nabinpatra007/when-the-heck/releases/download/android-test-v1/when-the-heck-android-test.apk) from this private repository. It opens the live multiplayer game on Android 8 and later. [Phone installation instructions](android/README.md)
+
 ## Play on your computer
 
 Install **Node.js 22.12 or later** (the current LTS is a good choice). Download the project from the green **Code → Download ZIP** button on GitHub and unzip it, or clone the repository with Git. Open a terminal in the folder that contains `package.json`. On Windows, opening that folder in File Explorer, typing `powershell` in the address bar and pressing Enter opens a terminal there.
