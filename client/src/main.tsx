@@ -232,7 +232,7 @@ function App() {
       <header>
         <div className="nav">
           <div className="brand">
-            <img src="/tv-question-mark.svg" alt="" />
+            <img src="/question-tv.svg" alt="" />
             <span>WHEN THE HECK?!</span>
           </div>
           <div className="navRight">

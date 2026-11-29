@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">When the Heck?! Question-mark television</title>
+  <defs>
+    <pattern id="print" width="4" height="5" patternUnits="userSpaceOnUse">
+      <path d="m.6 1 .3-.2m2.5 2.8 .35.1" stroke="#28190e" stroke-width=".3" opacity=".32"/>
+      <circle cx="1.4" cy="4.2" r=".17" fill="#fff1c7" opacity=".6"/>
+    </pattern>
+    <path id="cabinet" d="M25 49C26 34 40 23 57 22Q64 20 73 22C94 24 104 38 104 55C104 70 98 78 85 82Q77 84 77 91L77 95Q77 98 74 98H54Q51 98 51 95L51 83Q51 77 57 75C66 72 69 68 66 62C63 53 53 52 44 55L35 58Q31 59 28 56L25.5 53Q24.6 52 25 49Z"/>
+  </defs>
+  <g stroke="#2b1b10" stroke-linejoin="round" stroke-linecap="round">
+    <path d="m65 23-10-12m15 11L83 5" fill="none" stroke-width="3.4"/>
+    <path d="m64 21-8.5-10m15.5 9.5L82.8 6" fill="none" stroke="#ffeac3" stroke-width="1.6"/>
+    <g fill="#ffeac3" stroke-width="1.6"><circle cx="54.8" cy="10.6" r="2.7"/><circle cx="84" cy="4.4" r="2.8"/></g>
+    <path d="M57 23q1-7 9-7 7 0 9 7" fill="#ed7129" stroke-width="1.4"/>
+    <use href="#cabinet" fill="#b1501e" stroke-width="2.1"/>
+    <path d="M25 49C27 34 41 23 57 22C81 18 97 29 98 49C99 63 94 73 80 78Q71 81 71 87V95Q71 97 68 97H53Q51 97 51 95V83Q51 77 57 75C66 72 69 68 66 62C63 53 53 52 44 55L34 57Q24 57 25 49Z" fill="#f07828" stroke-width="1.6"/>
+    <path d="M31 46C35 34 47 27 61 27C80 25 92 35 93 50C94 65 84 72 71 75L64 76C72 69 71 61 66 55C60 47 51 46 41 48Q30 51 31 46Z" fill="#3b9287" stroke-width="1.45"/>
+    <path d="M32 45C39 33 50 28 64 28C47 28 37 36 32 45Z" fill="#265c55" stroke="none"/>
+    <path d="M71 31c2-1 8 1 9 3 2 2-2 2-5 0q-5-1-4-3zm11 5q2 1 1.6 2.4-1 .7-2-1 .1-1.6.4-1.4z" fill="#ffe9b4" stroke="none"/>
+    <path d="M28 47C31 35 42 25 57 24M54 81q2-3 5-3" stroke="#ffe6ac" stroke-width="1.35" fill="none"/>
+    <path d="M54 84h14m-14 3.4h14m-14 3.4h14" fill="none" stroke-width="1.7"/>
+    <use href="#cabinet" fill="url(#print)" stroke="none"/>
+    <ellipse cx="66.4" cy="113.4" rx="12.1" ry="13.2" fill="#cb851c" stroke-width="2"/>
+    <ellipse cx="64.7" cy="112.4" rx="11" ry="12.4" fill="#f4ba36" stroke-width="1.5"/>
+    <path d="m73 121 1.8.8m-.6-3.1 1.9.7m-.9-3.2 1.9.6M56 109q1-5 6-6" fill="none" stroke-width=".9"/>
+    <path d="M56 109q1-5 6-6" stroke="#ffe8ad" stroke-width="1.6"/>
+    <path d="m62 117 6-10" stroke-width="2.8"/>
+    <ellipse cx="64.7" cy="112.4" rx="10.8" ry="12.1" fill="url(#print)" stroke="none"/>
+  </g>
+</svg>

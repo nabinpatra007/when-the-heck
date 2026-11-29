@@ -4,7 +4,7 @@
 
 ![The orange game-show poster, television mascot and three game modes](assets/game-preview.webp)
 
-Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-logo.png) or [scalable SVG](client/public/tv-question-mark.svg).
+Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-logo.png) or [scalable SVG](client/public/question-tv.svg).
 
 ## Play on your computer
 
