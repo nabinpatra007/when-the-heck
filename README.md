@@ -1,6 +1,6 @@
 # When the Heck?!
 
-**Think Fast. Beat the Past.** A two-player browser game about which event happened first. Tap four events in chronological order and lock in before the buzzer. A match lasts five rounds and the last one is worth double.
+**Think Fast. Beat the Past.** A two-player browser game where you match four historical years to four events and lock in before the buzzer. A match lasts five rounds and the last one is worth double.
 
 ![The orange game-show poster, television mascot and three game modes](assets/game-preview.webp)
 
@@ -25,17 +25,17 @@ npm start
 - **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
 - **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to a computer opponent. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
 - **Beat the Bot** starts a five-round game against an identified computer opponent. Easy, medium and hard change both response time and accuracy.
-- **How to play** opens an untimed practice round with four example cards. The first tap or keypress starts an original brass-and-mallet intro. Each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. The sound button mutes music and effects together and saves your preference on this device. The game respects your browser’s reduced-motion setting.
+- **How to play** opens an untimed practice round with four example cards. The first tap or keypress starts an original brass-and-mallet intro. Each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. The Music button beside the timer mutes just the backing track and remembers your choice. The header sound button mutes music and effects together and saves your preference on this device. The game respects your browser’s reduced-motion setting.
 
 A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
 
 ## On the clock
 
-Tap the cards in order from oldest to newest. A selected card keeps its place and gains a rank stamp. Tap it again to remove it. Undo removes the last selection and Reset clears all four. Keyboard controls are A–D, Backspace, Escape and Enter. Press **Lock it in!** after choosing all four. Both contestants receive the same four cards in the same order.
+Drag each year onto its event, or tap a year and tap the matching event. A year can be used once. Moving an assigned year onto an occupied event swaps the assignments. Tap an assigned event with no year selected to clear it. Use Undo or Reset to edit. Keyboard users can select a year with 1–4 and place it with A–D. Backspace undoes, Escape clears, and the Lock it in! button submits a complete set. Both contestants see the same events and year choices.
 
 Each round opens after a three-second countdown and lasts up to 40 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
 
-After a submission is accepted, a private tick or cross pulses twice in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, each submission as a sequence of positions in the revealed timeline, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
+After a submission is accepted, a private tick or cross pulses twice in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, how many years each player matched, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
 Refresh in the same tab to reclaim your seat. A temporary connection loss starts a 30-second grace period while round clocks continue. An explicit departure forfeits immediately. A player still disconnected after the grace period forfeits an ongoing match. A completed result stands. After a forfeit the winner can reopen the lobby using the same code. After a normal match both players can request another game in the room.
 
@@ -89,7 +89,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser tests launch a temporary production server on port 4317. On Linux CI, Playwright also offers `npx playwright install --with-deps chromium` for hosts missing browser libraries. The entire two-player match test exercises actual countdowns and result screens. The private bank is used by the test runner to rank cards, independently of both browser clients.
+The browser tests launch a temporary production server on port 4317. On Linux CI, Playwright also offers `npx playwright install --with-deps chromium` for hosts missing browser libraries. The entire two-player match test exercises actual countdowns and result screens. The private bank is used by the test runner to match event years, independently of both browser clients.
 
 ## Troubleshooting and limits
 

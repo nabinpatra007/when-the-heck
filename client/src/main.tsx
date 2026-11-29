@@ -47,6 +47,9 @@ function App() {
     [level, difficulty] = useState<'easy' | 'medium' | 'hard'>('medium'),
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
+    [musicEnabled, toggleMusic] = useState(
+      localStorage.getItem('music') !== 'off',
+    ),
     [sound, mute] = useState(localStorage.getItem('sound') !== 'off'),
     [msg, notify] = useState(''),
     [now, tick] = useState(Date.now()),
@@ -195,6 +198,7 @@ function App() {
     s?.phase === 'playing' && !me?.locked && online ? s.start : undefined;
   const musicEnd = musicStart !== undefined ? s?.deadline : undefined;
   useEffect(() => {
+    if (!musicEnabled) return;
     if (intro) setMusic({ kind: 'intro' });
     else if (musicStart !== undefined && musicEnd !== undefined) {
       setMusic({
@@ -204,7 +208,7 @@ function App() {
       });
     }
     return () => setMusic(null);
-  }, [intro, musicStart, musicEnd]);
+  }, [intro, musicStart, musicEnd, musicEnabled]);
   const answerCue = demo ? demo.join('') === 'dbca' : verdict;
   const cueKey =
     typeof answerCue === 'boolean'
@@ -352,14 +356,31 @@ function App() {
                 {s.phase === 'countdown' && (
                   <div className="count">
                     <span>Get ready, contestants!</span>
-                    <h1 key={remaining}>{remaining || 'GO!'}</h1>Rank four
-                    events from earliest to latest.
+                    <h1 key={remaining}>{remaining || 'GO!'}</h1>Match each year
+                    to its event.
                   </div>
                 )}
                 {s.phase === 'playing' && (
                   <>
                     <div className="clockline">
                       <b>{remaining}s</b>
+                      <button
+                        className="music-toggle"
+                        disabled={!sound}
+                        aria-label={
+                          musicEnabled && sound ? 'Mute music' : 'Unmute music'
+                        }
+                        aria-pressed={sound && musicEnabled}
+                        onClick={() => {
+                          toggleMusic(!musicEnabled);
+                          localStorage.setItem(
+                            'music',
+                            musicEnabled ? 'off' : 'on',
+                          );
+                        }}
+                      >
+                        ♫ Music {sound && musicEnabled ? 'on' : 'off'}
+                      </button>
                       <progress
                         value={Math.max(0, s.deadline - now)}
                         max={s.deadline - s.start}
@@ -368,6 +389,7 @@ function App() {
                     <Board
                       key={s.round}
                       cards={s.cards}
+                      years={s.years}
                       initial={s.ownOrder}
                       locked={!!me?.locked}
                       disabled={!online || remaining === 0 || busy}
@@ -512,8 +534,9 @@ function App() {
           <>
             <h2>How to play</h2>
             <p>
-              Tap four cards from earliest to latest in 40 seconds. Only a fully
-              correct timeline scores. The first correct player earns 10 points.
+              Match four years to four events in 40 seconds. Drag a year onto an
+              event, or tap the year and then the event. All four matches must
+              be correct to score. The first correct player earns 10 points.
               Round five doubles the stakes.
             </p>
             {demo ? (
@@ -536,6 +559,7 @@ function App() {
             ) : (
               <Board
                 cards={tutorialCards}
+                years={[1818, 1889, 1912, 2007]}
                 initial={[]}
                 locked={false}
                 disabled={false}

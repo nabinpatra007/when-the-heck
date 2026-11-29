@@ -85,6 +85,7 @@ export type Snapshot = {
   history: RoundResult[];
   winner: string | null;
   forfeit: boolean;
+  years: number[]; // Candidate years in ascending order, independent of the shuffled cards.
   ownOrder: string[];
   ownCorrect: boolean | null;
 };

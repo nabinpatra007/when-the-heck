@@ -66,6 +66,12 @@ it('synchronizes, excludes solution data, rejects invalid/duplicate/stale answer
   b.emit('player_ready', {});
   const [sa, sb] = await Promise.all([pa, pb]);
   expect(sa.cards).toEqual(sb.cards);
+  expect(sa.years).toEqual(sb.years);
+  expect(sa.years).toEqual(
+    sa.cards
+      .map((c) => bank.find((e: { title: string }) => e.title === c.title).year)
+      .sort((a: number, b: number) => a - b),
+  );
   expect(sa.deadline).toBe(sb.deadline);
   expect(sa.history).toEqual([]);
   sa.cards.forEach((c) =>

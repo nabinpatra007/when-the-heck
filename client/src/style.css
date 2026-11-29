@@ -961,3 +961,69 @@ form > .primary {
     scroll-behavior: auto !important;
   }
 }
+.year-bank {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 7px 0 12px;
+}
+.year-chip,
+.drag-year {
+  font:
+    700 clamp(14px, 2.5vw, 20px) 'Space Mono',
+    monospace;
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  box-shadow: 2px 3px var(--ink);
+  text-align: center;
+}
+.year-chip {
+  touch-action: none;
+  user-select: none;
+  cursor: grab;
+  padding: 7px 2px;
+  min-height: 44px;
+}
+.year-chip.placed {
+  background: #cde4d8;
+}
+.year-chip[aria-pressed='true'] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.event.drop-target {
+  outline: 3px dashed var(--teal);
+  outline-offset: 1px;
+}
+.year-slot {
+  margin-left: auto;
+  padding: 4px;
+  min-width: 4ch;
+  text-align: center;
+  border: 1px dashed;
+  font:
+    700 14px 'Space Mono',
+    monospace;
+}
+.selected .year-slot {
+  background: var(--yellow);
+  border: 2px solid var(--ink);
+}
+.drag-year {
+  position: fixed;
+  z-index: 15;
+  pointer-events: none;
+  transform: translate(-50%, -120%) rotate(-4deg);
+  padding: 4px 10px;
+}
+.music-toggle {
+  white-space: nowrap;
+  padding: 6px 10px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.clockline progress {
+  min-width: 0;
+  flex: 1;
+}

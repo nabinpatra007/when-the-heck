@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { Card, Snapshot } from '../../shared/game';
 import { play } from './sound';
 export const tutorialCards = [
@@ -27,6 +27,7 @@ export function Verdict({ correct }: { correct: boolean }) {
 }
 export function Board({
   cards,
+  years,
   initial,
   locked,
   disabled,
@@ -34,84 +35,201 @@ export function Board({
   sound,
 }: {
   cards: Card[];
+  years: number[];
   initial: string[];
   locked: boolean;
   disabled: boolean;
   submit: (ids: string[]) => void;
   sound: boolean;
 }) {
-  const [ids, set] = useState(initial);
-  const chosen = locked ? initial : ids,
-    closed = locked || disabled;
-  function tap(id: string) {
+  // Each slot holds the event assigned to that year. A complete row is already
+  // in the canonical year order used by the server for scoring and reconnects.
+  const empty = () => years.map(() => '');
+  const [history, setHistory] = useState<string[][]>(() => [empty()]);
+  const slots = locked ? initial : history[history.length - 1];
+  const [selected, select] = useState<number | null>(null);
+  const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  const skipClick = useRef(false);
+  const [drag, setDrag] = useState<{
+    slot: number;
+    x: number;
+    y: number;
+    over?: string;
+  } | null>(null);
+  const closed = locked || disabled;
+  const matched = slots.filter(Boolean).length;
+  const label = (year: number) =>
+    year < 0 ? Math.abs(year) + ' BCE' : String(year);
+
+  function assign(slot: number, id: string) {
     if (closed) return;
-    play('tap', sound);
-    set((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
+    const next = [...slots];
+    const old = slots.indexOf(id);
+    if (old >= 0) next[old] = slots[slot];
+    next[slot] = id;
+    if (slots[slot] !== id) {
+      setHistory([...history, next]);
+      play('tap', sound);
+    }
+    select(null);
+  }
+  function target(id: string) {
+    if (closed) return;
+    if (selected !== null) assign(selected, id);
+    else if (slots.includes(id)) {
+      setHistory([
+        ...history,
+        slots.map((value) => (value === id ? '' : value)),
+      ]);
+    }
+  }
+  function undo() {
+    setHistory(history.length > 1 ? history.slice(0, -1) : history);
+    select(null);
+  }
+  function reset() {
+    setHistory([empty()]);
+    select(null);
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (closed || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
-      const i = 'abcd'.indexOf(e.key.toLowerCase());
-      if (e.key.length === 1 && i >= 0) tap(cards[i].id);
-      else if (e.key === 'Escape') set([]);
-      else if (e.key === 'Backspace') set((v) => v.slice(0, -1));
-      else if (e.key === 'Enter' && ids.length === 4) submit(ids);
+      if (/^[1-4]$/.test(e.key)) select(Number(e.key) - 1);
+      else if (/^[a-d]$/i.test(e.key))
+        target(cards['abcd'.indexOf(e.key.toLowerCase())].id);
+      else if (e.key === 'Escape') reset();
+      else if (e.key === 'Backspace') undo();
+      else if (
+        e.key === 'Enter' &&
+        matched === 4 &&
+        !(e.target instanceof HTMLButtonElement)
+      )
+        submit(slots);
       else return;
       e.preventDefault();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
+  function hit(x: number, y: number) {
+    return document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-event]')
+      ?.dataset.event;
+  }
   return (
     <>
-      <h2 aria-live="polite">
-        {locked
-          ? 'Locked in!'
-          : [
-              'Which happened first?',
-              'Which happened next?',
-              'And then what?',
-              'Which happened last?',
-              'Ready to lock it in?',
-            ][chosen.length]}
-      </h2>
+      <h2>{locked ? 'Locked in!' : 'Match the years'}</h2>
       <div className="rankmeta">
-        EARLIEST → LATEST <b>{chosen.length} / 4</b>
+        <span>
+          {locked ? 'YOUR MATCHES' : 'Drag a year, or tap year → event'}
+        </span>
+        <b aria-live="polite">{matched} / 4</b>
       </div>
+      <div className="year-bank" aria-label="Year choices">
+        {years.map((year, i) => (
+          <button
+            key={year}
+            className={'year-chip' + (slots[i] ? ' placed' : '')}
+            aria-pressed={selected === i}
+            disabled={closed}
+            onClick={() => {
+              if (!skipClick.current) select(selected === i ? null : i);
+              skipClick.current = false;
+            }}
+            onPointerDown={(e) => {
+              if (!e.isPrimary || e.button !== 0) return;
+              skipClick.current = false;
+              pointer.current = { x: e.clientX, y: e.clientY, moved: false };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={(e) => {
+              const start = pointer.current;
+              if (
+                !e.isPrimary ||
+                !start ||
+                closed ||
+                !e.currentTarget.hasPointerCapture(e.pointerId)
+              )
+                return;
+              if (
+                !start.moved &&
+                Math.hypot(e.clientX - start.x, e.clientY - start.y) < 6
+              )
+                return;
+              start.moved = true;
+              select(i);
+              setDrag({
+                slot: i,
+                x: e.clientX,
+                y: e.clientY,
+                over: hit(e.clientX, e.clientY),
+              });
+            }}
+            onPointerUp={(e) => {
+              if (!e.isPrimary) return;
+              if (pointer.current?.moved) {
+                skipClick.current = true;
+                const id = hit(e.clientX, e.clientY);
+                if (id && cards.some((card) => card.id === id)) assign(i, id);
+              }
+              pointer.current = null;
+              setDrag(null);
+            }}
+            onLostPointerCapture={() => {
+              pointer.current = null;
+              setDrag(null);
+            }}
+          >
+            {label(year)}
+          </button>
+        ))}
+      </div>
+      {drag && !closed && (
+        <span
+          className="drag-year"
+          aria-hidden="true"
+          style={{ left: drag.x, top: drag.y }}
+        >
+          {label(years[drag.slot])}
+        </span>
+      )}
       <div className="events">
         {cards.map((c, i) => {
-          const n = chosen.indexOf(c.id);
+          const slot = slots.indexOf(c.id);
           return (
             <button
               key={c.id}
-              className={'event ' + (n >= 0 ? 'selected' : '')}
-              aria-pressed={n >= 0}
+              data-event={c.id}
+              className={
+                'event' +
+                (slot >= 0 ? ' selected' : '') +
+                (drag?.over === c.id ? ' drop-target' : '')
+              }
               disabled={closed}
-              onClick={() => tap(c.id)}
+              onClick={() => target(c.id)}
             >
               <kbd>{'ABCD'[i]}</kbd>
               <strong>{c.title}</strong>
-              {n >= 0 && <b className="stamp">{n + 1}</b>}
+              <span className="year-slot">
+                {slot >= 0 ? label(years[slot]) : 'Year'}
+              </span>
             </button>
           );
         })}
       </div>
       <div className="controls">
-        <button
-          disabled={closed || !ids.length}
-          onClick={() => set(ids.slice(0, -1))}
-        >
+        <button disabled={closed || history.length < 2} onClick={undo}>
           ↶ Undo
         </button>
-        <button disabled={closed || !ids.length} onClick={() => set([])}>
+        <button
+          disabled={closed || (!matched && selected === null)}
+          onClick={reset}
+        >
           Reset
         </button>
         <button
           className="primary"
-          disabled={closed || ids.length !== 4}
-          onClick={() => submit(ids)}
+          disabled={closed || matched !== 4}
+          onClick={() => submit(slots)}
         >
           {locked ? 'Locked in!' : 'Lock it in!'}
         </button>
@@ -168,9 +286,10 @@ export function Reveal({ s }: { s: Snapshot }) {
             </span>
             <small>
               {r.time === null ? '—' : (r.time / 1000).toFixed(2) + ' s'} ·{' '}
-              {r.order
-                .map((id) => h.cards.findIndex((c) => c.id === id) + 1)
-                .join(' → ') || 'No answer'}
+              {r.time === null
+                ? 'No answer'
+                : r.order.filter((id, i) => id === h.cards[i].id).length +
+                  ' / 4 matched'}
             </small>
           </div>
         ))}

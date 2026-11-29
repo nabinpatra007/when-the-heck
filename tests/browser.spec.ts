@@ -55,19 +55,29 @@ test('two independent contestants finish a full match on mobile and desktop', as
       await expect(
         a.getByRole('button', { name: 'Lock it in!' }),
       ).toBeDisabled();
-      await b.keyboard.press('a');
-      await b.keyboard.press('c');
-      await b.keyboard.press('a');
-      await expect(b.locator('.stamp')).toHaveText('1');
+      await b.locator('.year-chip').nth(0).dragTo(b.locator('.event').nth(1));
+      await expect(b.locator('.year-slot').nth(1)).toHaveText(
+        String(ordered[0].year),
+      );
       await b.keyboard.press('Backspace');
-      await b.keyboard.press('d');
+      await expect(b.locator('.year-slot').nth(1)).toHaveText('Year');
+      await b.keyboard.press('1');
+      await b.keyboard.press('a');
       await b.keyboard.press('Escape');
-      await expect(b.locator('.stamp')).toHaveCount(0);
+      await expect(b.locator('.selected')).toHaveCount(0);
     }
-    for (const { i } of r === 2 ? [...ordered].reverse() : ordered) {
-      await a.locator('.event').nth(i).tap();
+    await expect(a.locator('.year-chip')).toHaveText(
+      ordered.map((x) => String(x.year)),
+    );
+    for (let slot = 0; slot < 4; slot++) {
+      await a.locator('.year-chip').nth(slot).tap();
+      await a
+        .locator('.event')
+        .nth(ordered[r === 2 ? 3 - slot : slot].i)
+        .tap();
+      await b.keyboard.press(String(slot + 1));
+      await b.keyboard.press('abcd'[ordered[slot].i]);
     }
-    for (const { i } of ordered) await b.keyboard.press('abcd'[i]);
     await a.getByRole('button', { name: 'Lock it in!' }).click();
     await expect(a.locator('.spotlight .verdict')).toContainText(
       r === 2 ? 'Wrong!' : 'Correct!',
@@ -81,6 +91,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
     });
     expect(centered).toBe(true);
     await expect(b.locator('.verdict')).toHaveCount(0);
+    await b.getByRole('button', { name: 'Lock it in!' }).focus();
     await b.keyboard.press('Enter');
     await expect(a.locator('.round-verdict')).toContainText(
       r === 2 ? 'Wrong!' : 'Correct!',
@@ -105,7 +116,10 @@ test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
   ).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: /How to play/ }).click();
-  for (const i of [3, 1, 2, 0]) await page.locator('.event').nth(i).click();
+  for (const [slot, i] of [3, 1, 2, 0].entries()) {
+    await page.locator('.year-chip').nth(slot).click();
+    await page.locator('.event').nth(i).click();
+  }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
   await expect(page.locator('dialog .verdict')).toContainText('Correct!');
   await expect(page.locator('dialog .verdict')).toHaveCSS(
@@ -120,7 +134,11 @@ test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
   await page.getByRole('button', { name: /Start showdown/ }).click();
   await expect(page.locator('.event')).toHaveCount(4);
   const hand = await page.locator('.event strong').allTextContents();
+  await page.getByRole('button', { name: 'Unmute sound' }).click();
+  await page.getByRole('button', { name: 'Mute music' }).click();
+  await expect(page.getByRole('button', { name: 'Unmute music' })).toBeVisible();
   await page.reload();
+  await expect(page.getByRole('button', { name: 'Unmute music' })).toBeVisible();
   await expect(page.locator('.event strong')).toHaveText(hand);
   await expect(
     page.getByText('Tick Tock (Bot)', { exact: true }),

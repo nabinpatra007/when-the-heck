@@ -39,7 +39,10 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
   await expect
     .poll(() => tracks().some((x) => x.length > 3.9 && x.length < 4.1))
     .toBe(true);
-  for (const i of [3, 1, 2, 0]) await page.locator('.event').nth(i).click();
+  for (const [slot, i] of [3, 1, 2, 0].entries()) {
+    await page.locator('.year-chip').nth(slot).click();
+    await page.locator('.event').nth(i).click();
+  }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
   await expect
     .poll(() => events.filter((x) => x.type === 'triangle').length)
@@ -67,12 +70,12 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
   await expect(page.locator('.clockline b')).toHaveText('10s', {
     timeout: 35000,
   });
-  await page.getByRole('button', { name: 'Mute sound' }).click();
+  await page.getByRole('button', { name: 'Mute music' }).click();
   await expect(page.locator('.clockline b')).toHaveText('9s', {
     timeout: 35000,
   });
   const before = tracks().length;
-  await page.getByRole('button', { name: 'Unmute sound' }).click();
+  await page.getByRole('button', { name: 'Unmute music' }).click();
   await expect
     .poll(() =>
       tracks()
@@ -88,7 +91,11 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
     .toBe(true);
 
   // Dealt hands are always shuffled away from the solution.
-  for (const card of await page.locator('.event').all()) await card.click();
+  await page.getByRole('button', { name: 'Mute music' }).click();
+  for (let slot = 0; slot < 4; slot++) {
+    await page.locator('.year-chip').nth(slot).click();
+    await page.locator('.event').nth(slot).click();
+  }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
   await expect(page.locator('.verdict')).toContainText('Wrong!');
   await expect

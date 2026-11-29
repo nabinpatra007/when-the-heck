@@ -124,6 +124,10 @@ export function attachGame(
             r.phase === 'playing'
               ? r.cards.map(({ id, title }) => ({ id, title }))
               : [],
+          years:
+            r.phase === 'playing'
+              ? r.cards.map((card) => card.year).sort((a, b) => a - b)
+              : [],
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect:
             r.phase === 'playing' && ownEntry
