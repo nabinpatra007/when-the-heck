@@ -9,7 +9,7 @@ import type {
 } from '../../shared/game';
 import { Landing, Sketch, type Mode } from './Landing';
 import { Board, Scoreboard, Reveal, Verdict, tutorialCards } from './Board';
-import { play, unlock } from './sound';
+import { play, unlock, setAudioEnabled, setMusic } from './sound';
 import '@fontsource/bungee/latin-400.css';
 import '@fontsource/space-mono/latin-700.css';
 import '@fontsource/space-grotesk/latin-500.css';
@@ -119,14 +119,13 @@ function App() {
       play(s.round === 5 && remaining === 3 ? 'bonus' : 'tick', sound);
   }, [s?.phase, s?.round, remaining, sound]);
   useEffect(() => {
-    if (s?.phase === 'results')
-      play(
-        s.history.at(-1)?.results.find((r) => r.id === s.you)?.correct
-          ? 'win'
-          : 'wrong',
-        sound,
-      );
     if (s?.phase === 'final') play('victory', sound);
+    if (
+      s?.phase === 'results' &&
+      s.history.at(-1)?.results.find((entry) => entry.id === s.you)?.time ===
+        null
+    )
+      play('wrong', sound);
   }, [s?.phase]); // One jingle per transition.
   useEffect(() => {
     if (mode || tutorial) modal.current?.showModal();
@@ -188,13 +187,44 @@ function App() {
       : result && result.time !== null
         ? result.correct
         : null;
+  useEffect(() => {
+    setAudioEnabled(sound);
+  }, [sound]);
+  const intro = !demo && (!s || s.phase === 'lobby');
+  const musicStart =
+    s?.phase === 'playing' && !me?.locked && online ? s.start : undefined;
+  const musicEnd = musicStart !== undefined ? s?.deadline : undefined;
+  useEffect(() => {
+    if (intro) setMusic({ kind: 'intro' });
+    else if (musicStart !== undefined && musicEnd !== undefined) {
+      setMusic({
+        kind: 'round',
+        start: musicStart - clock.current,
+        end: musicEnd - clock.current,
+      });
+    }
+    return () => setMusic(null);
+  }, [intro, musicStart, musicEnd]);
+  const answerCue = demo ? demo.join('') === 'dbca' : verdict;
+  const cueKey =
+    typeof answerCue === 'boolean'
+      ? demo
+        ? 'tutorial'
+        : s?.code + '/' + s?.round
+      : null;
+  const lastCue = useRef<string | null>(null);
+  useEffect(() => {
+    if (cueKey && cueKey !== lastCue.current)
+      play(answerCue ? 'win' : 'wrong', sound);
+    lastCue.current = cueKey;
+  }, [cueKey, answerCue, sound]);
   const alert = msg && (
     <p className="notice" role="status">
       {msg}
     </p>
   );
   return (
-    <div onPointerDown={unlock} onKeyDown={unlock}>
+    <div onPointerDown={unlock} onPointerUp={unlock} onKeyDown={unlock}>
       <header>
         <div className="nav">
           <div className="brand">
@@ -219,6 +249,7 @@ function App() {
               title={sound ? 'Mute sound' : 'Unmute sound'}
               onClick={() => {
                 unlock();
+                setAudioEnabled(!sound);
                 mute(!sound);
                 localStorage.setItem('sound', sound ? 'off' : 'on');
                 play('tap', !sound);
@@ -481,7 +512,7 @@ function App() {
           <>
             <h2>How to play</h2>
             <p>
-              Tap four cards from earliest to latest in 30 seconds. Only a fully
+              Tap four cards from earliest to latest in 40 seconds. Only a fully
               correct timeline scores. The first correct player earns 10 points.
               Round five doubles the stakes.
             </p>

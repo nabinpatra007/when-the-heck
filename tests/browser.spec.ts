@@ -35,7 +35,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
     for (const page of [a, b]) {
       await expect(page.getByRole('progressbar')).toHaveAttribute(
         'max',
-        '30000',
+        '40000',
       );
     }
     const names = await a.locator('.event strong').allTextContents();

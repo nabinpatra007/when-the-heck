@@ -116,7 +116,7 @@ export function Landing({ choose }: { choose: (m: Mode) => void }) {
         </div>
       </section>
       <div className="ticker">
-        <span>★</span> 5 ROUNDS <span>✦</span> 30 SECONDS PER ROUND{' '}
+        <span>★</span> 5 ROUNDS <span>✦</span> 40 SECONDS PER ROUND{' '}
         <span>✦</span> 2 PLAYERS <span>★</span>
       </div>
     </>

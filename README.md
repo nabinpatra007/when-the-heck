@@ -25,7 +25,7 @@ npm start
 - **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
 - **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to a computer opponent. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
 - **Beat the Bot** starts a five-round game against an identified computer opponent. Easy, medium and hard change both response time and accuracy.
-- **How to play** opens an untimed practice round with four example cards. The sound button saves your preference on this device. The game respects your browser’s reduced-motion setting.
+- **How to play** opens an untimed practice round with four example cards. The first tap or keypress starts an original brass-and-mallet intro. Each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. The sound button mutes music and effects together and saves your preference on this device. The game respects your browser’s reduced-motion setting.
 
 A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
 
@@ -33,7 +33,7 @@ A localhost invitation works on the same computer. For a friend on your Wi-Fi, o
 
 Tap the cards in order from oldest to newest. A selected card keeps its place and gains a rank stamp. Tap it again to remove it. Undo removes the last selection and Reset clears all four. Keyboard controls are A–D, Backspace, Escape and Enter. Press **Lock it in!** after choosing all four. Both contestants receive the same four cards in the same order.
 
-Each round opens after a three-second countdown and lasts up to 30 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
+Each round opens after a three-second countdown and lasts up to 40 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
 
 After a submission is accepted, a private tick or cross pulses twice in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, each submission as a sequence of positions in the revealed timeline, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
@@ -57,7 +57,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | --- | --- | --- |
 | PORT | 3000 | HTTP and Socket.IO listener on all interfaces. Railway supplies this automatically. |
 | PUBLIC_ORIGIN | Incoming request host | Set to the public origin for production browser handshake checks and HTTPS device cookies. |
-| ROUND_MS | 30000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 30000. |
+| ROUND_MS | 40000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 40000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
 
 ## Files and edits
@@ -66,7 +66,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | --- | --- |
 | client/src/Landing.tsx, client/src/style.css | Poster, mode cards, responsive layout and animations. Edit the color variables at the beginning of the stylesheet to change the palette. |
 | client/src/main.tsx, client/src/Board.tsx | Tutorial, lobby, game board, scoreboards, results, socket subscriptions and navigation. |
-| client/src/sound.ts | Short synthesized arcade sounds. |
+| client/src/sound.ts | Music playback and synthesized arcade effects. The three original music recordings are in client/src/audio. |
 | client/public, assets | Television mascot, favicon, font licenses, editable mascot vector and preview image. Fonts are served locally. |
 | shared/game.ts | Public TypeScript types and runtime validation for inbound game commands. |
 | server/src/main.ts | Express entry point, Vite dev middleware, production static files and health check. |

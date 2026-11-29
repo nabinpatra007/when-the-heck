@@ -49,7 +49,7 @@ type Room = {
 export function attachGame(
   http: HttpServer,
   bank: EventRecord[],
-  timing = { play: 30000, count: 3000, reveal: 5000, grace: 30000 },
+  timing = { play: 40000, count: 3000, reveal: 5000, grace: 30000 },
 ) {
   const io = new Server<Commands, ServerEvents>(http, {
     maxHttpBufferSize: 4096,
