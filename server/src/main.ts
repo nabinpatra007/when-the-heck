@@ -13,7 +13,7 @@ if (process.loadEnvFile) {
 const app = express();
 app.disable('x-powered-by');
 const http = createServer(app);
-const play = Number(process.env.ROUND_MS ?? 15000);
+const play = Number(process.env.ROUND_MS ?? 30000);
 if (!Number.isInteger(play) || play < 1000 || play > 120000)
   throw Error('ROUND_MS must be between 1000 and 120000');
 attachGame(http, JSON.parse(readFileSync('server/data/events.json', 'utf8')), {

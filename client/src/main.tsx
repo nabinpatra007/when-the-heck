@@ -188,7 +188,7 @@ function App() {
       <header>
         <div className="nav">
           <div className="brand">
-            <img src="/favicon.svg" alt="" />
+            <img src="/tv-question-mark.svg" alt="" />
             <span>WHEN THE HECK?!</span>
           </div>
           <div className="navRight">
@@ -468,7 +468,7 @@ function App() {
           <>
             <h2>How to play</h2>
             <p>
-              Tap four cards from earliest to latest in 15 seconds. Only a fully
+              Tap four cards from earliest to latest in 30 seconds. Only a fully
               correct timeline scores. The first correct player earns 10 points.
               Round five doubles the stakes.
             </p>

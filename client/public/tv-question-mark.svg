@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" role="img" aria-labelledby="logo-title">
+  <title id="logo-title">When the Heck?! — question-mark television</title>
+  <g transform="rotate(-5 96 110)" stroke="#24211d" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Bent rabbit ears and a star-shaped aerial tip. -->
+    <path d="M91 60 59 23m31 37 35-38" fill="none" stroke-width="7"/>
+    <circle cx="59" cy="23" r="6" fill="#e76f35" stroke-width="3.5"/>
+    <path d="m131 8 2 10 10 4-10 4-4 10-3-11-10-4 11-3z" fill="#f4c542" stroke-width="3"/>
+    <!-- Low feet, offset cabinet shadow and warm bakelite shell. -->
+    <path d="m36 149-3 23 13 1 14-22m77-1 11 21 13-1-3-22" fill="#24211d" stroke-width="5"/>
+    <path d="M25 61q65-8 137-1 14 1 15 16l-2 67q0 14-14 16-69 5-130 1-13-1-14-15l-2-65q-1-15 10-19z" fill="#24211d" stroke-width="5"/>
+    <path d="M21 54q65-8 137-1 14 1 15 16l-2 67q0 14-14 16-69 5-130 1-13-1-14-15l-2-65q-1-15 10-19z" fill="#e76f35" stroke-width="6"/>
+    <path d="M24 61q57-7 125-3" fill="none" stroke="#f8ad64" stroke-width="3"/>
+    <!-- The face is a single typographic mark with an offset ink impression. -->
+    <path d="M28 69q45-7 93-3 10 0 12 10 6 27-1 54-2 9-11 10-47 5-88 0-10-1-12-12-4-24 0-50 1-7 7-9z" fill="#246d68" stroke-width="5"/>
+    <g transform="translate(1 -2) rotate(6 77 102)">
+      <path id="hook" d="M49 91q2-19 25-21 25-2 29 15 4 14-14 24-6 3-6 9H66q-1-13 10-20 10-6 8-11-1-4-7-4-8 0-10 9z"/>
+      <use href="#hook" transform="translate(2 3)" fill="#24211d" stroke-width="3"/>
+      <use href="#hook" fill="#fff0c8" stroke-width="2.2"/>
+      <path d="m66 124 18-1 1 12-18 1z" fill="#24211d" stroke-width="2"/>
+      <path d="m64 122 18-1 1 12-18 1z" fill="#f4c542" stroke-width="2.2"/>
+    </g>
+    <circle cx="151" cy="85" r="10" fill="#f4c542" stroke-width="4"/>
+    <path d="m147 89 8-8" stroke-width="3"/>
+    <path d="M145 108h12m-12 8h12m-12 8h12" fill="none" stroke-width="3.5"/>
+  </g>
+</svg>

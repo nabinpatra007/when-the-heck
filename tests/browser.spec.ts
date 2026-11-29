@@ -32,6 +32,9 @@ test('two independent contestants finish a full match on mobile and desktop', as
   for (let r = 1; r <= 5; r++) {
     await expect(a.locator('.event')).toHaveCount(4, { timeout: 12000 });
     await expect(b.locator('.event')).toHaveCount(4);
+    for (const page of [a, b]) {
+      await expect(page.getByRole('progressbar')).toHaveAttribute('max', '30000');
+    }
     const names = await a.locator('.event strong').allTextContents();
     expect(names).toEqual(await b.locator('.event strong').allTextContents());
     const ordered = names

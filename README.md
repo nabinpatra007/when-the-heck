@@ -4,6 +4,8 @@
 
 ![The orange game-show poster, television mascot and three game modes](assets/game-preview.webp)
 
+Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-logo.png) or [scalable SVG](client/public/tv-question-mark.svg).
+
 ## Play on your computer
 
 Install **Node.js 22.12 or later** (the current LTS is a good choice). Download the project from the green **Code → Download ZIP** button on GitHub and unzip it, or clone the repository with Git. Open a terminal in the folder that contains `package.json`. On Windows, opening that folder in File Explorer, typing `powershell` in the address bar and pressing Enter opens a terminal there.
@@ -31,7 +33,7 @@ A localhost invitation works on the same computer. For a friend on your Wi-Fi, o
 
 Tap the cards in order from oldest to newest. A selected card keeps its place and gains a rank stamp. Tap it again to remove it. Undo removes the last selection and Reset clears all four. Keyboard controls are A–D, Backspace, Escape and Enter. Press **Lock it in!** after choosing all four. Both contestants receive the same four cards in the same order.
 
-Each round opens after a three-second countdown and lasts up to 15 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
+Each round opens after a three-second countdown and lasts up to 30 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
 
 Results display for five seconds. The reveal shows the actual years, each submission as a sequence of positions in the revealed timeline, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
@@ -55,7 +57,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | --- | --- | --- |
 | PORT | 3000 | HTTP and Socket.IO listener on all interfaces. Railway supplies this automatically. |
 | PUBLIC_ORIGIN | Incoming request host | Set to the public origin for production browser handshake checks and HTTPS device cookies. |
-| ROUND_MS | 15000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 15000. |
+| ROUND_MS | 30000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 30000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
 
 ## Files and edits
