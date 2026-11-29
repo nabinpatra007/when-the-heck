@@ -113,7 +113,10 @@ test('production client ships neither event bank nor live solutions', async ({
   )) {
     const source = readFileSync('dist/client/assets/' + file, 'utf8');
     expect(source).not.toContain('verificationStatus');
-    expect(source).not.toContain(bank[0].id);
+    for (const event of bank) {
+      expect(source).not.toContain(event.id);
+      expect(source).not.toContain(event.title);
+    }
   }
 });
 test('two tabs in one browser profile stay in matchmaking until a different browser joins', async ({

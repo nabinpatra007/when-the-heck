@@ -333,7 +333,7 @@ function App() {
                         socket.emit('submit_answer', { ids, round: s.round });
                       }}
                     />
-                    <p className="status">
+                    <p className="status" role="status">
                       {rival?.locked
                         ? '✓ Rival locked in'
                         : 'Your rival is digging through history…'}
@@ -481,10 +481,10 @@ function App() {
                 </h3>
                 <ol className="timeline">
                   {[
-                    '1903 · First powered flight',
-                    '1928 · Discovery of penicillin',
-                    '1940 · First McDonald’s opens',
-                    '1976 · Apple is founded',
+                    '1818 · Frankenstein is first published',
+                    '1889 · Eiffel Tower inauguration',
+                    '1912 · The Titanic sinks',
+                    '2007 · The original iPhone goes on sale',
                   ].map((x) => (
                     <li key={x}>{x}</li>
                   ))}

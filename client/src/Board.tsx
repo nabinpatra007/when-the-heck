@@ -2,10 +2,10 @@ import { useEffect, useState, type CSSProperties } from 'react';
 import type { Card, Snapshot } from '../../shared/game';
 import { play } from './sound';
 export const tutorialCards = [
-  { id: 'a', title: 'Apple is founded' },
-  { id: 'b', title: 'Alexander Fleming discovers penicillin' },
-  { id: 'c', title: 'The first McDonald’s restaurant opens' },
-  { id: 'd', title: 'The Wright brothers make their first powered flight' },
+  { id: 'a', title: 'The original iPhone goes on sale' },
+  { id: 'b', title: 'The Eiffel Tower is inaugurated' },
+  { id: 'c', title: 'The Titanic sinks on its maiden voyage' },
+  { id: 'd', title: 'Mary Shelley’s Frankenstein is first published' },
 ];
 export function Board({
   cards,
@@ -48,7 +48,7 @@ export function Board({
   });
   return (
     <>
-      <h2>
+      <h2 aria-live="polite">
         {locked
           ? 'Locked in!'
           : [
