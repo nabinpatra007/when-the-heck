@@ -7,7 +7,14 @@ export const tutorialCards = [
   { id: 'c', title: 'The Titanic sinks on its maiden voyage' },
   { id: 'd', title: 'Mary Shelley’s Frankenstein is first published' },
 ];
-export function Verdict({ correct }: { correct: boolean }) {
+export function Verdict({
+  correct,
+  matched,
+}: {
+  correct: boolean;
+  matched?: number;
+}) {
+  const partial = matched !== undefined && matched > 0 && !correct;
   const [spotlight, setSpotlight] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => setSpotlight(false), 1300);
@@ -16,11 +23,17 @@ export function Verdict({ correct }: { correct: boolean }) {
   return (
     <div className={'round-verdict' + (spotlight ? ' spotlight' : '')}>
       <span
-        className={'verdict ' + (correct ? 'right' : 'wrong')}
+        className={
+          'verdict ' + (correct ? 'right' : partial ? 'partial' : 'wrong')
+        }
         role="status"
       >
-        <b aria-hidden="true">{correct ? '✓' : '✕'}</b>
-        {correct ? 'Correct!' : 'Wrong!'}
+        <b aria-hidden="true">{correct ? '✓' : partial ? '★' : '✕'}</b>
+        {matched !== undefined
+          ? matched + ' / 4 matched'
+          : correct
+            ? 'Correct!'
+            : 'Wrong!'}
       </span>
     </div>
   );
@@ -242,7 +255,7 @@ export function Scoreboard({ s }: { s: Snapshot }) {
     <div className="scoreboard">
       {s.players.map((p, i) => (
         <div key={p.id} className={'player p' + i}>
-          <small>{p.id === s.you ? 'YOU' : p.bot ? 'COMPUTER' : 'RIVAL'}</small>
+          <small>{p.id === s.you ? 'YOU' : 'RIVAL'}</small>
           <b>{p.name}</b>
           <strong key={p.score}>{String(p.score).padStart(2, '0')}</strong>
         </div>
@@ -277,19 +290,23 @@ export function Reveal({ s }: { s: Snapshot }) {
           <div key={r.id}>
             <b>{s.players.find((p) => p.id === r.id)?.name}</b>
             <span>
-              {r.correct
-                ? '✓ Correct'
-                : r.time === null
-                  ? 'Time expired'
-                  : '× Incorrect'}{' '}
+              {s.solo && r.time !== null
+                ? 'Years matched: ' + r.points + '/4'
+                : r.correct
+                  ? '✓ Correct'
+                  : r.time === null
+                    ? 'Time expired'
+                    : '× Incorrect'}{' '}
               · +{r.points} pts
             </span>
             <small>
-              {r.time === null ? '—' : (r.time / 1000).toFixed(2) + ' s'} ·{' '}
-              {r.time === null
-                ? 'No answer'
-                : r.order.filter((id, i) => id === h.cards[i].id).length +
-                  ' / 4 matched'}
+              {r.time === null ? '—' : (r.time / 1000).toFixed(2) + ' s'}
+              {!s.solo && ' · '}
+              {!s.solo &&
+                (r.time === null
+                  ? 'No answer'
+                  : r.order.filter((id, i) => id === h.cards[i].id).length +
+                    ' / 4 matched')}
             </small>
           </div>
         ))}

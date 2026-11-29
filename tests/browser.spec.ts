@@ -34,8 +34,8 @@ test('two independent contestants finish a full match on mobile and desktop', as
     await expect(b.locator('.event')).toHaveCount(4);
     for (const page of [a, b]) {
       await expect(page.getByRole('progressbar')).toHaveAttribute(
-        'max',
-        '40000',
+        'aria-valuemax',
+        '40',
       );
     }
     const names = await a.locator('.event strong').allTextContents();
@@ -107,7 +107,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
   await m.close();
   await d.close();
 });
-test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
+test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Mute sound' }).click();
   await page.reload();
@@ -128,21 +128,22 @@ test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
   );
   await expect(page.locator('dialog .spotlight')).toHaveCount(0);
   await page.getByRole('button', { name: 'Got it!' }).click();
-  await page.getByRole('button', { name: /Beat the Bot/ }).click();
+  await page.getByRole('button', { name: /Single Player/ }).click();
   await page.getByLabel('Contestant nickname').fill('Test');
-  await page.getByRole('button', { name: 'hard', exact: true }).click();
-  await page.getByRole('button', { name: /Start showdown/ }).click();
+  await page.getByRole('button', { name: /Start solo run/ }).click();
   await expect(page.locator('.event')).toHaveCount(4);
   const hand = await page.locator('.event strong').allTextContents();
   await page.getByRole('button', { name: 'Unmute sound' }).click();
   await page.getByRole('button', { name: 'Mute music' }).click();
-  await expect(page.getByRole('button', { name: 'Unmute music' })).toBeVisible();
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Unmute music' })).toBeVisible();
-  await expect(page.locator('.event strong')).toHaveText(hand);
   await expect(
-    page.getByText('Tick Tock (Bot)', { exact: true }),
+    page.getByRole('button', { name: 'Unmute music' }),
   ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Unmute music' }),
+  ).toBeVisible();
+  await expect(page.locator('.event strong')).toHaveText(hand);
+  await expect(page.locator('.solo-score')).toBeVisible();
 });
 test('production client ships neither event bank nor live solutions', async ({
   request,

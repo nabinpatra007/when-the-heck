@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   schemas,
   type Commands,
+  type Pack,
   type ServerEvents,
   type Person,
   type Snapshot,
@@ -12,14 +13,7 @@ import {
   type Notices,
   type RoundResult,
 } from '../../shared/game';
-import {
-  draw,
-  score,
-  champion,
-  botPlan,
-  isCorrectOrder,
-  type Entry,
-} from './engine';
+import { draw, score, champion, isCorrectOrder, type Entry } from './engine';
 
 type Peer = Socket<Commands, ServerEvents>;
 type Player = Person & {
@@ -40,8 +34,8 @@ type Room = {
   entries: Map<string, Entry>;
   history: RoundResult[];
   timer?: NodeJS.Timeout;
-  botTimer?: NodeJS.Timeout;
-  botLevel?: 'easy' | 'medium' | 'hard';
+  solo: boolean;
+  pack: Pack;
   winner: string | null;
   forfeit: boolean;
   created: number;
@@ -83,13 +77,20 @@ export function attachGame(
       `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${process.env.PUBLIC_ORIGIN?.startsWith('https:') ? '; Secure' : ''}`,
     ];
   });
+  const pools: Record<Pack, EventRecord[]> = { india: [], world: [] };
+  for (const event of bank) {
+    const isIndian = event.region === 'India';
+    pools[isIndian ? 'india' : 'world'].push(event);
+  }
   const rooms = new Map<string, Room>(),
     members = new Map<string, Room>(),
-    queue = new Map<Peer, { key: string; name: string; joined: number }>(),
+    queue = new Map<
+      Peer,
+      { key: string; name: string; pack: Pack; joined: number }
+    >(),
     rate = new Map<string, { n: number; end: number }>();
   function clean(r: Room) {
     clearTimeout(r.timer);
-    clearTimeout(r.botTimer);
     for (const p of r.players) {
       clearTimeout(p.grace);
       if (p.socket) members.delete(p.socket.id);
@@ -102,6 +103,8 @@ export function attachGame(
         const ownEntry = r.entries.get(p.id);
         const snapshot: Snapshot = {
           code: r.code,
+          solo: r.solo,
+          pack: r.pack,
           phase: r.phase,
           you: p.id,
           round: r.round,
@@ -111,10 +114,9 @@ export function attachGame(
           history: r.history,
           winner: r.winner,
           forfeit: r.forfeit,
-          players: r.players.map(({ id, name, bot, ready, score, online }) => ({
+          players: r.players.map(({ id, name, ready, score, online }) => ({
             id,
             name,
-            bot,
             ready,
             score,
             online,
@@ -139,7 +141,6 @@ export function attachGame(
   }
   function finishRound(r: Room) {
     if (r.phase !== 'playing') return;
-    clearTimeout(r.botTimer);
     clearTimeout(r.timer);
     r.phase = 'results';
     const results = score(
@@ -147,6 +148,7 @@ export function attachGame(
       r.entries,
       r.cards,
       r.round,
+      r.solo,
     );
     results.forEach((v) => {
       r.players.find((p) => p.id === v.id)!.score += v.points;
@@ -172,11 +174,13 @@ export function attachGame(
     r.timer = setTimeout(() => {
       if (r.round === 5) {
         r.phase = 'final';
-        r.winner = champion(
-          r.players.map((p) => p.id),
-          r.history,
-        );
-        r.players.forEach((p) => (p.ready = p.bot));
+        r.winner = r.solo
+          ? null
+          : champion(
+              r.players.map((p) => p.id),
+              r.history,
+            );
+        r.players.forEach((p) => (p.ready = false));
         send(r, 'match_ended');
       } else countdown(r);
     }, timing.reveal);
@@ -192,13 +196,13 @@ export function attachGame(
       throw Error('That answer can no longer be accepted.');
     r.entries.set(p.id, { ids, time: now - r.start });
     send(r, 'submission_accepted');
-    send(r, 'opponent_submitted');
-    if (r.entries.size === 2) finishRound(r);
+    if (!r.solo) send(r, 'opponent_submitted');
+    if (r.entries.size === r.players.length) finishRound(r);
   }
   function countdown(r: Room) {
     r.round++;
     r.entries.clear();
-    r.cards = draw(bank, r.used, r.round);
+    r.cards = draw(pools[r.pack], r.used, r.round);
     r.phase = 'countdown';
     r.start = Date.now() + timing.count;
     r.deadline = r.start + timing.play;
@@ -210,28 +214,16 @@ export function attachGame(
         () => finishRound(r),
         Math.max(0, r.deadline - Date.now()),
       );
-      const bot = r.players.find((p) => p.bot);
-      if (bot) {
-        const plan = botPlan(r.botLevel!, r.cards);
-        r.botTimer = setTimeout(
-          () => {
-            if (r.phase === 'playing' && Date.now() < r.deadline)
-              accept(r, bot, plan.ids);
-          },
-          (plan.delay * timing.play) / 15000,
-        );
-      }
     }, timing.count);
   }
-  function player(name: string, key: string, socket?: Peer): Player {
+  function player(name: string, key: string, socket: Peer): Player {
     return {
       id: randomUUID(),
       name,
       key,
       socket,
       token: randomBytes(24).toString('hex'),
-      bot: !socket,
-      ready: !socket,
+      ready: false,
       online: true,
       score: 0,
       locked: false,
@@ -245,7 +237,7 @@ export function attachGame(
     }
     send(r, 'player_joined');
   }
-  function room() {
+  function room(pack: Pack, solo = false) {
     let code = '';
     do {
       code = Array.from(
@@ -255,6 +247,8 @@ export function attachGame(
     } while (rooms.has(code));
     const r: Room = {
       code,
+      pack,
+      solo,
       phase: 'lobby',
       players: [],
       round: 0,
@@ -274,22 +268,25 @@ export function attachGame(
   function depart(r: Room, p: Player) {
     clearTimeout(p.grace);
     if (p.socket) members.delete(p.socket.id);
+    if (r.solo) {
+      clean(r);
+      return;
+    }
     if (r.phase === 'lobby') {
       r.players = r.players.filter((x) => x !== p);
-      r.players.forEach((x) => (x.ready = x.bot));
+      r.players.forEach((x) => (x.ready = false));
     } else {
       p.online = false;
       p.socket = undefined;
       if (r.phase !== 'final') {
         clearTimeout(r.timer);
-        clearTimeout(r.botTimer);
         r.phase = 'final';
         r.winner = r.players.find((x) => x !== p)!.id;
         r.forfeit = true;
       }
       p.token = '';
     }
-    if (r.players.every((x) => !x.online || x.bot)) clean(r);
+    if (r.players.every((x) => !x.online)) clean(r);
     else send(r);
   }
   const sweep = setInterval(() => {
@@ -364,16 +361,11 @@ export function attachGame(
       if (!r || !p) throw Error('Join a room first.');
       return { r, p };
     }
-    action('create_room', ({ name, bot }) => {
+    action('create_room', ({ name, pack, solo }) => {
       idle();
-      const r = room();
+      const r = room(pack, solo);
       join(r, player(name, key, s));
-      if (bot) {
-        r.botLevel = bot;
-        join(r, player('Tick Tock (Bot)', 'bot'));
-        r.players[0].ready = true;
-        countdown(r);
-      }
+      if (solo) countdown(r);
     });
     action('join_room', ({ code, name }) => {
       idle();
@@ -382,17 +374,19 @@ export function attachGame(
         throw Error('That room is full, expired or already playing.');
       join(r, player(name, key, s));
     });
-    action('find_match', ({ name }) => {
+    action('find_match', ({ name, pack }) => {
       idle();
-      const match = [...queue].find(([, v]) => v.key !== key);
+      const match = [...queue].find(
+        ([, v]) => v.key !== key && v.pack === pack,
+      );
       if (!match) {
-        queue.set(s, { name, key, joined: Date.now() });
+        queue.set(s, { name, key, pack, joined: Date.now() });
         s.emit('queued');
         return;
       }
       const [other, v] = match;
       queue.delete(other);
-      const r = room();
+      const r = room(pack);
       join(r, player(v.name, v.key, other));
       join(r, player(name, key, s));
       send(r, 'match_found');

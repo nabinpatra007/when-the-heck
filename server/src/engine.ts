@@ -49,6 +49,7 @@ export function score(
   entries: Map<string, Entry>,
   cards: EventRecord[],
   round: number,
+  solo = false,
 ): Result[] {
   const results = ids.map((id) => {
     const entry = entries.get(id);
@@ -60,6 +61,15 @@ export function score(
       points: 0,
     };
   });
+  if (solo) {
+    const ordered = [...cards].sort((a, b) => a.year - b.year);
+    for (const result of results) {
+      result.points = result.order.filter(
+        (id, i) => id === ordered[i]?.id,
+      ).length;
+    }
+    return results;
+  }
   const first = Math.min(
     ...results.filter((x) => x.correct).map((x) => x.time!),
   );
@@ -89,20 +99,4 @@ export function champion(ids: string[], history: RoundResult[]) {
     if (stats[0][i] !== stats[1][i])
       return ids[Number(stats[1][i] > stats[0][i])];
   return null;
-}
-export function botPlan(
-  level: 'easy' | 'medium' | 'hard',
-  cards: EventRecord[],
-) {
-  const [min, max, accuracy] = {
-    easy: [6500, 14000, 38],
-    medium: [4300, 11000, 64],
-    hard: [2300, 8000, 85],
-  }[level];
-  const ids = [...cards].sort((a, b) => a.year - b.year).map((x) => x.id);
-  if (randomInt(100) >= accuracy) {
-    const i = randomInt(3);
-    [ids[i], ids[i + 1]] = [ids[i + 1], ids[i]];
-  }
-  return { ids, delay: randomInt(min, max) };
 }

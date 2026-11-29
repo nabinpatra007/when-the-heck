@@ -1,5 +1,11 @@
 import type { ReactNode } from 'react';
-export type Mode = 'buddy' | 'quick' | 'bot';
+import type { Pack } from '../../shared/game';
+export const packNames: Record<Pack, string> = {
+  india: 'India',
+  world: 'Rest of the World',
+};
+
+export type Mode = 'buddy' | 'quick' | 'solo';
 const drawing: Record<Mode, ReactNode> = {
   buddy: (
     <>
@@ -19,15 +25,14 @@ const drawing: Record<Mode, ReactNode> = {
       <path d="M6 17h11M4 24h8m33 18h11m-7-8h10" fill="none" />
     </>
   ),
-  bot: (
+  solo: (
     <>
-      <path d="M32 13v-6" />
-      <circle cx="32" cy="5" r="3" fill="#ee7643" />
-      <rect x="9" y="16" width="46" height="34" rx="8" fill="#f6d49b" />
-      <rect x="14" y="21" width="36" height="16" rx="5" fill="#286d68" />
-      <circle cx="24" cy="28" r="3" fill="#ffe6a8" />
-      <circle cx="40" cy="28" r="3" fill="#ffe6a8" />
-      <path d="M25 42h14M5 25v12m54-12v12" fill="none" />
+      <path
+        d="M18 10h28l-3 16q-2 10-11 12-10-2-12-12zm-1 4H8q0 15 14 15m24-15h10q0 15-14 15"
+        fill="#f4c542"
+      />
+      <path d="M32 38v8m-12 6h24l-4-6H24z" fill="#f19979" />
+      <path d="m32 15 2 5 6 1-5 3 1 6-4-3-5 3 1-6-4-3 6-1z" fill="#ffedc9" />
     </>
   ),
 };
@@ -45,7 +50,15 @@ export function Sketch({ mode }: { mode: Mode }) {
     </svg>
   );
 }
-export function Landing({ choose }: { choose: (m: Mode) => void }) {
+export function Landing({
+  choose,
+  pack,
+  setPack,
+}: {
+  choose: (m: Mode) => void;
+  pack: Pack;
+  setPack: (p: Pack) => void;
+}) {
   return (
     <>
       <section className="poster">
@@ -78,6 +91,20 @@ export function Landing({ choose }: { choose: (m: Mode) => void }) {
           <h2>Choose your mode</h2>
           <div />
         </div>
+        <fieldset className="pack-selector">
+          <legend>Trivia category</legend>
+          <div className="tabs">
+            {(['india', 'world'] as const).map((value) => (
+              <button
+                key={value}
+                aria-pressed={pack === value}
+                onClick={() => setPack(value)}
+              >
+                {packNames[value]}
+              </button>
+            ))}
+          </div>
+        </fieldset>
         <div className="modeGrid">
           {(
             [
@@ -94,10 +121,10 @@ export function Landing({ choose }: { choose: (m: Mode) => void }) {
                 'Find a rival',
               ],
               [
-                'bot',
-                'Beat the Bot',
-                'Test your timing against the machine.',
-                'Play the bot',
+                'solo',
+                'Single Player',
+                'Match the years and beat your personal best.',
+                'Play solo',
               ],
             ] as const
           ).map(([m, title, desc, cta]) => (
@@ -117,7 +144,7 @@ export function Landing({ choose }: { choose: (m: Mode) => void }) {
       </section>
       <div className="ticker">
         <span>★</span> 5 ROUNDS <span>✦</span> 40 SECONDS PER ROUND{' '}
-        <span>✦</span> 2 PLAYERS <span>★</span>
+        <span>✦</span> 1–2 PLAYERS <span>★</span>
       </div>
     </>
   );

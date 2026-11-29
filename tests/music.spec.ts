@@ -48,10 +48,9 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
     .poll(() => events.filter((x) => x.type === 'triangle').length)
     .toBe(4);
   await page.getByRole('button', { name: 'Got it!' }).click();
-  await page.getByRole('button', { name: /Beat the Bot/ }).click();
+  await page.getByRole('button', { name: /Single Player/ }).click();
   await page.getByLabel('Contestant nickname').fill('Melody');
-  await page.getByRole('button', { name: 'hard', exact: true }).click();
-  await page.getByRole('button', { name: /Start showdown/ }).click();
+  await page.getByRole('button', { name: /Start solo run/ }).click();
   await expect(page.locator('.event')).toHaveCount(4);
   await expect
     .poll(() =>
@@ -74,6 +73,11 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
   await expect(page.locator('.clockline b')).toHaveText('9s', {
     timeout: 35000,
   });
+  expect(
+    Number(
+      await page.locator('.timer-ring rect').getAttribute('stroke-dashoffset'),
+    ),
+  ).toBeGreaterThan(75);
   const before = tracks().length;
   await page.getByRole('button', { name: 'Unmute music' }).click();
   await expect
@@ -97,7 +101,7 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
     await page.locator('.event').nth(slot).click();
   }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
-  await expect(page.locator('.verdict')).toContainText('Wrong!');
+  await expect(page.locator('.verdict')).toContainText('/ 4 matched');
   await expect
     .poll(() => events.filter((x) => x.type === 'sawtooth').length)
     .toBe(3);

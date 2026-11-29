@@ -13,12 +13,14 @@ const code = z
   .trim()
   .toUpperCase()
   .regex(/^[A-Z2-9]{6}$/);
+const pack = z.enum(['india', 'world']).default('world');
+export type Pack = z.output<typeof pack>;
 export const schemas = {
   create_room: z
-    .object({ name, bot: z.enum(['easy', 'medium', 'hard']).optional() })
+    .object({ name, pack, solo: z.boolean().default(false) })
     .strict(),
   join_room: z.object({ name, code }).strict(),
-  find_match: z.object({ name }).strict(),
+  find_match: z.object({ name, pack }).strict(),
   reconnect_player: z.object({ code, token: z.string().length(48) }).strict(),
   submit_answer: z
     .object({
@@ -52,7 +54,6 @@ export type EventRecord = Card & {
 export type Person = {
   id: string;
   name: string;
-  bot: boolean;
   online: boolean;
   ready: boolean;
   score: number;
@@ -73,6 +74,8 @@ export type RoundResult = {
   results: Result[];
 };
 export type Snapshot = {
+  solo: boolean;
+  pack: Pack;
   phase: 'lobby' | 'countdown' | 'playing' | 'results' | 'final';
   code: string;
   you: string;

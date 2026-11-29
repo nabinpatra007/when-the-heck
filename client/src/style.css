@@ -311,7 +311,7 @@ h3,
 .quick .modeBody {
   background: #f7ce61;
 }
-.bot .modeBody {
+.solo .modeBody {
   background: #83b7a6;
 }
 .sketch {
@@ -534,11 +534,6 @@ form > .primary {
 }
 .clockline b {
   font: 700 24px 'Space Mono';
-}
-.clockline progress {
-  width: 100%;
-  height: 12px;
-  accent-color: var(--teal);
 }
 .rankmeta {
   font-size: 10px;
@@ -1023,10 +1018,6 @@ form > .primary {
   border-radius: 4px;
   font-size: 14px;
 }
-.clockline progress {
-  min-width: 0;
-  flex: 1;
-}
 
 @media (max-width: 590px) {
   .game:has(.year-bank) .controls {
@@ -1039,4 +1030,69 @@ form > .primary {
   .game:has(.year-bank) h2 {
     margin: 10px 0;
   }
+}
+
+.pack-selector {
+  margin: 0 0 18px;
+  padding: 0;
+  border: 0;
+}
+.pack-selector legend {
+  font-weight: 700;
+}
+.pack-selector .tabs {
+  max-width: 370px;
+}
+.pack-selector .tabs button {
+  text-transform: none;
+}
+.solo-score {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  margin: 12px 0;
+  background: #aad4c0;
+  border: var(--line);
+}
+.solo-score span {
+  display: grid;
+  gap: 3px;
+  font-weight: 700;
+}
+.solo-score b {
+  font:
+    700 22px 'Space Mono',
+    monospace;
+}
+.clockline {
+  justify-content: space-between;
+}
+.timer-ring {
+  width: 88px;
+  height: 40px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  color: var(--teal);
+}
+.timer-ring.urgent {
+  color: var(--red);
+}
+.timer-ring svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.timer-ring b {
+  font:
+    700 18px 'Space Mono',
+    monospace;
+  color: var(--ink);
+}
+
+.verdict.partial {
+  background: var(--yellow);
+  color: var(--ink);
 }

@@ -1,6 +1,6 @@
 # When the Heck?!
 
-**Think Fast. Beat the Past.** A two-player browser game where you match four historical years to four events and lock in before the buzzer. A match lasts five rounds and the last one is worth double.
+**Think Fast. Beat the Past.** A solo and two-player browser game where you match four historical years to four events and lock in before the buzzer. Each match lasts five rounds. Choose India for Indian trivia or Rest of the World for international trivia. Friends inherit the host’s category, and Quick Clash pairs contestants searching in the same category.
 
 ![The orange game-show poster, television mascot and three game modes](assets/game-preview.webp)
 
@@ -27,8 +27,8 @@ npm start
 ```
 
 - **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
-- **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to a computer opponent. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
-- **Beat the Bot** starts a five-round game against an identified computer opponent. Easy, medium and hard change both response time and accuracy.
+- **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to Single Player. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
+- **Single Player** gives one point per correctly matched year, up to 20 in five rounds. Completed runs update a personal best on this device for the chosen category.
 - **How to play** opens an untimed practice round with four example cards. The first tap or keypress starts an original brass-and-mallet intro. Each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. The Music button beside the timer mutes just the backing track and remembers your choice. The header sound button mutes music and effects together and saves your preference on this device. The game respects your browser’s reduced-motion setting.
 
 A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
@@ -37,7 +37,7 @@ A localhost invitation works on the same computer. For a friend on your Wi-Fi, o
 
 Drag each year onto its event, or tap a year and tap the matching event. A year can be used once. Moving an assigned year onto an occupied event swaps the assignments. Tap an assigned event with no year selected to clear it. Use Undo or Reset to edit. Keyboard users can select a year with 1–4 and place it with A–D. Backspace undoes, Escape clears, and the Lock it in! button submits a complete set. Both contestants see the same events and year choices.
 
-Each round opens after a three-second countdown and lasts up to 40 seconds. The server accepts one complete, valid answer per player. All four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum match total is **60**.
+Each round opens after a three-second countdown and lasts up to 40 seconds. The server accepts one complete, valid answer per player. In multiplayer, all four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum multiplayer total is **60**. The thick border surrounding the timer drains once per second until the deadline.
 
 After a submission is accepted, a private tick or cross pulses twice in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, how many years each player matched, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
@@ -48,7 +48,7 @@ Refresh in the same tab to reclaim your seat. A temporary connection loss starts
 1. Sign in to Railway. Select **New Project → Deploy from GitHub repo**. If the private repository is missing, configure Railway’s GitHub app and give it access to **nabinpatra007/when-the-heck**. Railway access is separate from Codex access.
 2. Select the repository and the **main** branch. Leave the service root at the repository root. The included `railway.json` configures a single Railpack service, the build command `npm run build`, start command `npm start` and health check `/health`.
 3. In the service’s **Settings → Networking**, generate a public domain. Railway supplies `PORT`. Let it detect the port or select the service’s listening port if prompted.
-4. Under **Variables**, set `PUBLIC_ORIGIN` to the exact public HTTPS origin, without a trailing slash. Deploy the change. Open the generated domain and try a bot round, then send a private room invitation to another device.
+4. Under **Variables**, set `PUBLIC_ORIGIN` to the exact public HTTPS origin, without a trailing slash. Deploy the change. Open the generated domain and try a solo round, then send a private room invitation to another device.
 5. To update, push changes to the connected branch with automatic deployments enabled, or deploy the latest commit in Railway. A restart ends active rooms. Schedule updates between matches.
 
 Railway manages TLS and proxies Socket.IO on the same origin as the page. Use one replica and disable sleeping for uninterrupted games. Hosting availability and pricing depend on your Railway account.
@@ -75,7 +75,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | shared/game.ts | Public TypeScript types and runtime validation for inbound game commands. |
 | server/src/main.ts | Express entry point, Vite dev middleware, production static files and health check. |
 | server/src/rooms.ts | Room membership, matchmaking, lifecycle timers, reconnect tokens and filtered player snapshots. |
-| server/src/engine.ts | Question selection, scoring, tie-breaks and computer difficulty. Change scoring here and update the corresponding tests. |
+| server/src/engine.ts | Question selection, solo and multiplayer scoring, and tie-breaks. Change scoring here and update the corresponding tests. |
 | server/data/events.json | Server-only historical event bank. |
 | scripts/validate-events.mjs, tests | Catalog checks, rules tests, real Socket.IO client integration tests and Playwright browser tests. |
 
@@ -101,7 +101,7 @@ The browser tests launch a temporary production server on port 4317. On Linux CI
 - **Port is busy**. Stop the previous game process or set a different `PORT` in `.env`.
 - **A friend cannot connect**. Use the deployed HTTPS domain or a reachable LAN address in the invite. Check that `PUBLIC_ORIGIN` matches your browser’s origin exactly.
 - **Room expired or full**. A room holds two players. Reload the original tab to reconnect with its private seat token. Use a fresh room after a service restart.
-- **Nobody appears in Quick Clash**. A different browser profile must be actively searching at the same time. A ten-minute search expiry clears stale entries. The computer option is available immediately.
+- **Nobody appears in Quick Clash**. A different browser profile must be actively searching at the same time. A ten-minute search expiry clears stale entries. Single Player is available immediately.
 - **Production build cannot find Vite or TypeScript**. Install development dependencies for the build step. The finished Express process uses the production dependencies.
 - **Single-server scope**. Rooms, queues and reconnect tokens live in memory. Idle lobby/final rooms expire after approximately one hour. Browser storage holds nickname, sound preference and a tab-scoped reconnect token. Nicknames can repeat. Separate profiles or devices can belong to the same human.
 - **Deployment confidence**. Automated checks cover Chromium on desktop and a 360-pixel mobile viewport. Real-device Safari testing and load testing are separate release checks.

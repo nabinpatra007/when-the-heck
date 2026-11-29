@@ -172,3 +172,52 @@ it('finishes all five rounds, caps scores and accepts a mutual rematch in the sa
   expect(again.history).toHaveLength(0);
   expect(again.round).toBe(1);
 });
+
+it.each(['india', 'world'] as const)(
+  'finishes a solo run in the %s category and resets for a replay',
+  async (pack) => {
+    const a = await client();
+    const seen = new Set<string>();
+    a.on('round_started', (s) => {
+      expect(s.players).toHaveLength(1);
+      expect(s.solo).toBe(true);
+      expect(s.pack).toBe(pack);
+      const cards = s.cards
+        .map((c) => {
+          const record = bank.find(
+            (e: { title: string }) => e.title === c.title,
+          );
+          expect(record.region === 'India').toBe(pack === 'india');
+          seen.add(c.title);
+          return { id: c.id, year: record.year };
+        })
+        .sort((x, y) => x.year - y.year);
+      if (s.round === 1) [cards[0], cards[1]] = [cards[1], cards[0]];
+      a.emit('submit_answer', { round: s.round, ids: cards.map((c) => c.id) });
+    });
+    const final = next(a, 'match_ended');
+    a.emit('create_room', { name: 'Player', solo: true, pack });
+    const s = await final;
+    expect(s.players[0].score).toBe(18);
+    expect(seen.size).toBe(20);
+    const replay = next(a, 'countdown_started');
+    a.emit('request_rematch', {});
+    expect((await replay).players[0].score).toBe(0);
+  },
+);
+it('queues opponents by category', async () => {
+  const a = await client(),
+    b = await client(),
+    c = await client();
+  const qa = next(a, 'queued');
+  a.emit('find_match', { name: 'Ada', pack: 'india' });
+  await qa;
+  const qb = next(b, 'queued');
+  b.emit('find_match', { name: 'Bea', pack: 'world' });
+  await qb;
+  const found = next(a, 'match_found');
+  c.emit('find_match', { name: 'Cam', pack: 'india' });
+  const s = await found;
+  expect(s.pack).toBe('india');
+  expect(s.players.map((p) => p.name)).toEqual(['Ada', 'Cam']);
+});

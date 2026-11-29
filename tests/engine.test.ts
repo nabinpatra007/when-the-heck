@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { score, draw, champion, botPlan } from '../server/src/engine';
+import { score, draw, champion } from '../server/src/engine';
 import type { EventRecord, RoundResult } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
   readFileSync('server/data/events.json', 'utf8'),
@@ -70,12 +70,12 @@ it('draws 20 unique verified events, gives each hand distinct years and fresh pu
   expect(used.size).toBe(20);
   expect(used.has('fake')).toBe(false);
 });
-it('bot levels have human-scale delays and both correct and incorrect responses', () => {
-  for (const level of ['easy', 'medium', 'hard'] as const) {
-    const plans = Array.from({ length: 500 }, () => botPlan(level, cards));
-    expect(plans.every((p) => p.delay >= 2300 && p.delay <= 14000)).toBe(true);
-    const hits = plans.filter((p) => p.ids.join() === ids.join()).length;
-    expect(hits).toBeGreaterThan(0);
-    expect(hits).toBeLessThan(plans.length);
+it('counts correct solo matches equally across all five rounds', () => {
+  for (const round of [1, 5]) {
+    const entry = { ids: [ids[1], ids[0], ids[2], ids[3]], time: 12000 };
+    expect(
+      score(['a'], new Map([['a', entry]]), cards, round, true)[0].points,
+    ).toBe(2);
+    expect(score(['a'], new Map(), cards, round, true)[0].points).toBe(0);
   }
 });

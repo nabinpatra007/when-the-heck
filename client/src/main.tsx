@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client';
 import { io, type Socket } from 'socket.io-client';
 import type {
   Commands,
+  Pack,
   ServerEvents,
   Snapshot,
   Notices,
 } from '../../shared/game';
-import { Landing, Sketch, type Mode } from './Landing';
+import { Landing, Sketch, packNames, type Mode } from './Landing';
 import { Board, Scoreboard, Reveal, Verdict, tutorialCards } from './Board';
 import { play, unlock, setAudioEnabled, setMusic } from './sound';
 import '@fontsource/bungee/latin-400.css';
@@ -21,7 +22,7 @@ const invite =
 const labels = {
   buddy: 'Beat Your Buddy',
   quick: 'Quick Clash',
-  bot: 'Beat the Bot',
+  solo: 'Single Player',
 };
 const notices: Notices[] = [
   'room_updated',
@@ -44,7 +45,9 @@ function App() {
     [join, setJoin] = useState(!!invite),
     [code, setCode] = useState(invite),
     [name, setName] = useState(localStorage.getItem('nickname') ?? ''),
-    [level, difficulty] = useState<'easy' | 'medium' | 'hard'>('medium'),
+    [pack, setPack] = useState<Pack>(
+      localStorage.getItem('pack') === 'india' ? 'india' : 'world',
+    ),
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
     [musicEnabled, toggleMusic] = useState(
@@ -59,6 +62,14 @@ function App() {
     modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     function update(v: Snapshot) {
+      if (v.solo && v.phase === 'final') {
+        const key = 'solo-best-' + v.pack;
+        const previous = Number(localStorage.getItem(key)) || 0;
+        localStorage.setItem(
+          key,
+          String(Math.max(previous, v.players[0].score)),
+        );
+      }
       active.current = true;
       state(v);
       pending(false);
@@ -119,7 +130,10 @@ function App() {
     : 0;
   useEffect(() => {
     if (s?.phase === 'countdown')
-      play(s.round === 5 && remaining === 3 ? 'bonus' : 'tick', sound);
+      play(
+        s.round === 5 && !s.solo && remaining === 3 ? 'bonus' : 'tick',
+        sound,
+      );
   }, [s?.phase, s?.round, remaining, sound]);
   useEffect(() => {
     if (s?.phase === 'final') play('victory', sound);
@@ -164,10 +178,15 @@ function App() {
     notify('');
     localStorage.setItem('nickname', name.trim());
     pending(true);
-    if (mode === 'bot') socket.emit('create_room', { name, bot: level });
-    else if (mode === 'quick') socket.emit('find_match', { name });
+    if (mode === 'solo')
+      socket.emit('create_room', {
+        name: name.trim() || 'Player',
+        solo: true,
+        pack,
+      });
+    else if (mode === 'quick') socket.emit('find_match', { name, pack });
     else if (join) socket.emit('join_room', { name, code });
-    else socket.emit('create_room', { name });
+    else socket.emit('create_room', { name, pack });
   }
   async function copy(value: string) {
     try {
@@ -180,6 +199,8 @@ function App() {
   const me = s?.players.find((p) => p.id === s.you),
     rival = s?.players.find((p) => p.id !== s.you),
     winner = s?.players.find((p) => p.id === s.winner);
+  const best =
+    Number(localStorage.getItem('solo-best-' + (s?.pack ?? pack))) || 0;
   const result =
     s?.phase === 'results'
       ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
@@ -280,6 +301,11 @@ function App() {
         {!s ? (
           <>
             <Landing
+              pack={pack}
+              setPack={(value) => {
+                setPack(value);
+                localStorage.setItem('pack', value);
+              }}
               choose={(m) => {
                 choose(m);
                 setJoin(false);
@@ -290,16 +316,21 @@ function App() {
             {!mode && !tutorial && alert}
           </>
         ) : (
-          <section className={'game ' + (s.round === 5 ? 'bonus' : '')}>
+          <section
+            className={'game ' + (s.round === 5 && !s.solo ? 'bonus' : '')}
+          >
             <div className="gameTop">
               <span>
                 {s.phase === 'lobby'
                   ? 'Private green room'
                   : s.phase === 'final'
                     ? 'Championship results'
-                    : 'ROUND ' + s.round + ' / 5'}
+                    : 'ROUND ' + s.round + ' / 5'}{' '}
+                · {packNames[s.pack]}
               </span>
-              <button onClick={home}>Leave room ↗</button>
+              <button onClick={home}>
+                {s.solo ? 'Leave run' : 'Leave room'} ↗
+              </button>
             </div>
             {!online && (
               <p role="status">
@@ -344,14 +375,29 @@ function App() {
               </>
             ) : (
               <>
-                <Scoreboard s={s} />
-                {s.round === 5 && s.phase !== 'final' && (
+                {s.solo ? (
+                  <div className="solo-score">
+                    <span>
+                      Correct guesses <b>{me?.score} / 20</b>
+                    </span>
+                    <span>
+                      Personal best <b>{best} / 20</b>
+                    </span>
+                  </div>
+                ) : (
+                  <Scoreboard s={s} />
+                )}
+                {s.round === 5 && !s.solo && s.phase !== 'final' && (
                   <div className="bonusbar">
                     ★ DOUBLE TROUBLE! · 2× POINTS ★
                   </div>
                 )}
                 {typeof verdict === 'boolean' && (
-                  <Verdict key={s.round} correct={verdict} />
+                  <Verdict
+                    key={s.round}
+                    correct={verdict}
+                    matched={s.solo ? result?.points : undefined}
+                  />
                 )}
                 {s.phase === 'countdown' && (
                   <div className="count">
@@ -363,7 +409,42 @@ function App() {
                 {s.phase === 'playing' && (
                   <>
                     <div className="clockline">
-                      <b>{remaining}s</b>
+                      <div
+                        className={
+                          'timer-ring' + (remaining <= 10 ? ' urgent' : '')
+                        }
+                        role="progressbar"
+                        aria-label="Round time remaining"
+                        aria-valuemin={0}
+                        aria-valuemax={Math.ceil((s.deadline - s.start) / 1000)}
+                        aria-valuenow={remaining}
+                        aria-valuetext={remaining + ' seconds'}
+                      >
+                        <svg viewBox="0 0 88 40" aria-hidden="true">
+                          <rect
+                            x="3"
+                            y="3"
+                            width="82"
+                            height="34"
+                            rx="9"
+                            pathLength="100"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="6"
+                            strokeDasharray="100"
+                            strokeDashoffset={
+                              100 *
+                              (1 -
+                                Math.min(
+                                  1,
+                                  remaining /
+                                    Math.ceil((s.deadline - s.start) / 1000),
+                                ))
+                            }
+                          />
+                        </svg>
+                        <b>{remaining}s</b>
+                      </div>
                       <button
                         className="music-toggle"
                         disabled={!sound}
@@ -381,10 +462,6 @@ function App() {
                       >
                         ♫ Music {sound && musicEnabled ? 'on' : 'off'}
                       </button>
-                      <progress
-                        value={Math.max(0, s.deadline - now)}
-                        max={s.deadline - s.start}
-                      />
                     </div>
                     <Board
                       key={s.round}
@@ -399,11 +476,13 @@ function App() {
                         socket.emit('submit_answer', { ids, round: s.round });
                       }}
                     />
-                    <p className="status" role="status">
-                      {rival?.locked
-                        ? '✓ Rival locked in'
-                        : 'Your rival is digging through history…'}
-                    </p>
+                    {!s.solo && (
+                      <p className="status" role="status">
+                        {rival?.locked
+                          ? '✓ Rival locked in'
+                          : 'Your rival is digging through history…'}
+                      </p>
+                    )}
                   </>
                 )}
                 {s.phase === 'results' && <Reveal s={s} />}
@@ -413,14 +492,20 @@ function App() {
                       ✦ ★ ✷ ★ ✦
                     </div>
                     <h1>
-                      {winner ? 'History legend!' : 'Great minds think alike!'}
+                      {s.solo
+                        ? 'Run complete!'
+                        : winner
+                          ? 'History legend!'
+                          : 'Great minds think alike!'}
                     </h1>
                     <h2>
-                      {winner
-                        ? winner.name +
-                          ' wins' +
-                          (s.forfeit ? ' by forfeit!' : '!')
-                        : 'It’s a draw!'}
+                      {s.solo
+                        ? me?.score + ' of 20 years matched'
+                        : winner
+                          ? winner.name +
+                            ' wins' +
+                            (s.forfeit ? ' by forfeit!' : '!')
+                          : 'It’s a draw!'}
                     </h2>
                     <table>
                       <thead>
@@ -435,7 +520,9 @@ function App() {
                         {s.history.map((h) => (
                           <tr key={h.round}>
                             <td>
-                              {h.round === 5 ? 'Double Trouble' : h.round}
+                              {h.round === 5 && !s.solo
+                                ? 'Double Trouble'
+                                : h.round}
                             </td>
                             {h.results.map((r) => (
                               <td key={r.id}>{r.points}</td>
@@ -486,13 +573,19 @@ function App() {
                       <button
                         onClick={() =>
                           copy(
-                            'When the Heck?! ' +
-                              s.players
-                                .map((p) => p.name + ' ' + p.score)
-                                .join(' vs ') +
-                              (winner
-                                ? ' · ' + winner.name + ' wins!'
-                                : ' · Draw!'),
+                            s.solo
+                              ? 'When the Heck?! · ' +
+                                  packNames[s.pack] +
+                                  ' · ' +
+                                  me?.score +
+                                  '/20 correct guesses'
+                              : 'When the Heck?! ' +
+                                  s.players
+                                    .map((p) => p.name + ' ' + p.score)
+                                    .join(' vs ') +
+                                  (winner
+                                    ? ' · ' + winner.name + ' wins!'
+                                    : ' · Draw!'),
                           )
                         }
                       >
@@ -500,7 +593,9 @@ function App() {
                       </button>
                       <button
                         className="primary"
-                        disabled={me?.ready || !rival?.online || !online}
+                        disabled={
+                          me?.ready || (!s.solo && !rival?.online) || !online
+                        }
                         onClick={() => socket.emit('request_rematch', {})}
                       >
                         {me?.ready ? 'Waiting for rival…' : 'One more time?'}
@@ -535,9 +630,9 @@ function App() {
             <h2>How to play</h2>
             <p>
               Match four years to four events in 40 seconds. Drag a year onto an
-              event, or tap the year and then the event. All four matches must
-              be correct to score. The first correct player earns 10 points.
-              Round five doubles the stakes.
+              event, or tap the year and then the event. In Single Player, every
+              correct year earns one point toward your best out of 20. In a
+              duel, match all four to score; the final round pays double.
             </p>
             {demo ? (
               <>
@@ -573,6 +668,12 @@ function App() {
             <>
               <Sketch mode={mode} />
               <h2>{labels[mode]}</h2>
+              {!(mode === 'buddy' && join) && (
+                <p>
+                  {packNames[pack]}
+                  {mode === 'solo' ? ' · Personal best: ' + best + '/20' : ''}
+                </p>
+              )}
               {queue ? (
                 <>
                   <p className="waiting">
@@ -584,10 +685,10 @@ function App() {
                     onClick={() => {
                       socket.emit('cancel_matchmaking', {});
                       enqueue(false);
-                      choose('bot');
+                      choose('solo');
                     }}
                   >
-                    Play a computer instead
+                    Play solo instead
                   </button>
                 </>
               ) : (
@@ -609,9 +710,11 @@ function App() {
                   <label>
                     Contestant nickname
                     <input
-                      required
+                      required={mode !== 'solo'}
                       maxLength={20}
-                      placeholder="Your nickname"
+                      placeholder={
+                        mode === 'solo' ? 'Player (optional)' : 'Your nickname'
+                      }
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       autoComplete="nickname"
@@ -629,23 +732,6 @@ function App() {
                       />
                     </label>
                   )}
-                  {mode === 'bot' && (
-                    <fieldset>
-                      <legend>Bot difficulty</legend>
-                      <div className="tabs">
-                        {(['easy', 'medium', 'hard'] as const).map((x) => (
-                          <button
-                            type="button"
-                            key={x}
-                            aria-pressed={level === x}
-                            onClick={() => difficulty(x)}
-                          >
-                            {x}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                  )}
                   <button className="primary" disabled={busy || !online}>
                     {!online
                       ? 'Connecting…'
@@ -653,8 +739,8 @@ function App() {
                         ? 'Tuning in…'
                         : mode === 'quick'
                           ? 'Find a rival →'
-                          : mode === 'bot'
-                            ? 'Start showdown →'
+                          : mode === 'solo'
+                            ? 'Start solo run →'
                             : join
                               ? 'Join room →'
                               : 'Create room →'}
