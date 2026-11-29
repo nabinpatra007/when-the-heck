@@ -178,6 +178,16 @@ function App() {
   const me = s?.players.find((p) => p.id === s.you),
     rival = s?.players.find((p) => p.id !== s.you),
     winner = s?.players.find((p) => p.id === s.winner);
+  const result =
+    s?.phase === 'results'
+      ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
+      : undefined;
+  const verdict =
+    s?.phase === 'playing'
+      ? s.ownCorrect
+      : result && result.time !== null
+        ? result.correct
+        : null;
   const alert = msg && (
     <p className="notice" role="status">
       {msg}
@@ -305,6 +315,9 @@ function App() {
                     ★ DOUBLE TROUBLE! · 2× POINTS ★
                   </div>
                 )}
+                {typeof verdict === 'boolean' && (
+                  <Verdict key={s.round} correct={verdict} />
+                )}
                 {s.phase === 'countdown' && (
                   <div className="count">
                     <span>Get ready, contestants!</span>
@@ -326,7 +339,6 @@ function App() {
                       cards={s.cards}
                       initial={s.ownOrder}
                       locked={!!me?.locked}
-                      ownCorrect={s.ownCorrect}
                       disabled={!online || remaining === 0 || busy}
                       sound={sound}
                       submit={(ids) => {

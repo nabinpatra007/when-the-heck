@@ -69,9 +69,17 @@ test('two independent contestants finish a full match on mobile and desktop', as
     }
     for (const { i } of ordered) await b.keyboard.press('abcd'[i]);
     await a.getByRole('button', { name: 'Lock it in!' }).click();
-    await expect(a.locator('.controls .verdict')).toContainText(
+    await expect(a.locator('.spotlight .verdict')).toContainText(
       r === 2 ? 'Wrong!' : 'Correct!',
     );
+    const centered = await a.locator('.spotlight .verdict').evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return (
+        Math.abs(box.x + box.width / 2 - innerWidth / 2) < 2 &&
+        Math.abs(box.y + box.height / 2 - innerHeight / 2) < 2
+      );
+    });
+    expect(centered).toBe(true);
     await expect(b.locator('.verdict')).toHaveCount(0);
     await b.keyboard.press('Enter');
     await expect(a.locator('.round-verdict')).toContainText(
@@ -95,10 +103,16 @@ test('tutorial, bot start, sound preference and refresh', async ({ page }) => {
   await expect(
     page.getByRole('button', { name: 'Unmute sound' }),
   ).toBeVisible();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: /How to play/ }).click();
   for (const i of [3, 1, 2, 0]) await page.locator('.event').nth(i).click();
   await page.getByRole('button', { name: 'Lock it in!' }).click();
   await expect(page.locator('dialog .verdict')).toContainText('Correct!');
+  await expect(page.locator('dialog .verdict')).toHaveCSS(
+    'animation-name',
+    'none',
+  );
+  await expect(page.locator('dialog .spotlight')).toHaveCount(0);
   await page.getByRole('button', { name: 'Got it!' }).click();
   await page.getByRole('button', { name: /Beat the Bot/ }).click();
   await page.getByLabel('Contestant nickname').fill('Test');

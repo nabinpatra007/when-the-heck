@@ -596,7 +596,6 @@ form > .primary {
     18px/1 Bungee,
     sans-serif;
   transform: rotate(-2deg);
-  animation: stamp 0.18s ease-out;
 }
 .verdict b {
   font: 900 1.35em/1 sans-serif;
@@ -609,14 +608,41 @@ form > .primary {
   color: #fff6dd;
   background: #a52e27;
 }
-.controls .verdict {
-  margin-left: auto;
-}
 .round-verdict {
-  margin: 20px 0 14px;
+  display: grid;
+  place-items: center;
+  margin: 16px auto;
 }
-.round-verdict .verdict {
-  font-size: 24px;
+.round-verdict.spotlight {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  margin: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, #30241963, transparent 68%);
+}
+.spotlight .verdict {
+  font-size: clamp(30px, 7vw, 60px);
+  padding: 0.38em 0.55em;
+  box-shadow: 5px 6px var(--ink);
+  animation: verdict-heartbeat 850ms ease-out both;
+}
+@keyframes verdict-heartbeat {
+  0% {
+    transform: rotate(-5deg) scale(0.82);
+  }
+  20% {
+    transform: rotate(-3deg) scale(1.13);
+  }
+  40% {
+    transform: rotate(-3deg) scale(0.98);
+  }
+  62% {
+    transform: rotate(-3deg) scale(1.08);
+  }
+  100% {
+    transform: rotate(-2deg) scale(1);
+  }
 }
 .controls .primary {
   margin-left: auto;
