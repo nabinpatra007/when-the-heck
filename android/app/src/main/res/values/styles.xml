@@ -1,6 +1,6 @@
 <resources>
     <style name="GameTheme" parent="android:style/Theme.Material.Light.NoActionBar">
-        <item name="android:fontFamily">sans</item>
+        <item name="android:fontFamily">@font/space_grotesk</item>
         <item name="android:windowBackground">#F5E6C8</item>
         <item name="android:colorAccent">#287F79</item>
         <item name="android:statusBarColor">#24211D</item>

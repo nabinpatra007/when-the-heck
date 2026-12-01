@@ -17,17 +17,26 @@ import org.json.*;
 
 /** Native handset client for both the offline solo game and the live room protocol. */
 public final class GameActivity extends Activity {
-  static final int INK = 0xff28251f,
-      PAPER = 0xffffedd0,
-      GOLD = 0xfff4b638,
-      CORAL = 0xffed774e,
-      TEAL = 0xff155c57,
-      WHITE = 0xfffff7e6;
+  static final int INK = 0xff24211d,
+      PAPER = 0xfff5e6c8,
+      GOLD = 0xfff4c542,
+      CORAL = 0xffe76f35,
+      TEAL = 0xff246655,
+      WHITE = 0xfffcf3da;
   private final Handler clock = new Handler(Looper.getMainLooper());
   private final int[] choices = new int[4];
   private final TextView[] chips = new TextView[4], slots = new TextView[4];
   private String pack, page = "home", waitMessage = "", lastVerdict = "";
+  private final ArrayDeque<int[]> undoStack = new ArrayDeque<>();
+  private TextView undo, reset;
+  private boolean quickMode;
   private int selected;
+  private static final String[] PRACTICE_TITLES = {
+    "The original iPhone goes on sale", "The Eiffel Tower is inaugurated",
+    "The Titanic sinks on its maiden voyage", "Mary Shelley’s Frankenstein is first published"
+  };
+  private static final int[] PRACTICE_BANK = {1818, 1889, 1912, 2007};
+  private static final int[] PRACTICE_SOLUTION = {2007, 1889, 1912, 1818};
   private boolean muted, fxMuted, visible, submitting;
   private long pausedAt, onlineOffset;
   private SoloGame solo;
@@ -58,6 +67,16 @@ public final class GameActivity extends Activity {
       if (saved != null) System.arraycopy(saved, 0, choices, 0, 4);
       selected = state.getInt("selected");
       lastVerdict = state.getString("verdict", "");
+      Bundle history = state.getBundle("handHistory");
+      if (history != null) {
+        for (int i = 0; i < history.size(); i++)
+          undoStack.addLast(history.getIntArray(String.valueOf(i)));
+      }
+      String savedPage = state.getString("screen", "");
+      if (savedPage.startsWith("practice")) {
+        showPractice(savedPage.equals("practiceResult"));
+        return;
+      }
       String token = state.getString("token", "");
       if (!token.isEmpty()) {
         openConnection("reconnect_player", new JSONObject(), state.getString("code", ""), token);
@@ -100,12 +119,35 @@ public final class GameActivity extends Activity {
     return bg;
   }
 
+  private Drawable shadow(int color, int radius, int offset) {
+    int d = dp(offset);
+    LayerDrawable layers =
+        new LayerDrawable(new Drawable[] {plate(INK, radius, false), plate(color, radius, true)});
+    layers.setLayerInset(0, d, d, 0, 0);
+    layers.setLayerInset(1, 0, 0, d, d);
+    return layers;
+  }
+
+  private ImageView art(int resource) {
+    ImageView image = new ImageView(this);
+    image.setImageResource(resource);
+    image.setScaleType(ImageView.ScaleType.FIT_CENTER);
+    image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+    return image;
+  }
+
   private TextView label(String text, int size, int color, String family, int style) {
     TextView view = new TextView(this);
     view.setText(text);
     view.setTextSize(size);
     view.setTextColor(color);
-    view.setTypeface(Typeface.create(family, style));
+    int font =
+        family.equals("serif")
+            ? R.font.bungee
+            : family.equals("sans-serif-condensed")
+                ? R.font.space_mono
+                : style == Typeface.BOLD ? R.font.space_grotesk_bold : R.font.space_grotesk;
+    view.setTypeface(getResources().getFont(font));
     view.setIncludeFontPadding(false);
     return view;
   }
@@ -115,7 +157,7 @@ public final class GameActivity extends Activity {
   }
 
   private TextView tag(String text) {
-    TextView view = label(text, 13, TEAL, "sans-serif-condensed", Typeface.BOLD);
+    TextView view = label(text, 11, INK, "sans-serif-condensed", Typeface.BOLD);
     view.setLetterSpacing(.09f);
     return view;
   }
@@ -123,12 +165,15 @@ public final class GameActivity extends Activity {
   private TextView button(String text, int bg, Runnable action) {
     TextView b =
         label(
-            text, 17, bg == TEAL || bg == INK ? WHITE : INK, "sans-serif-condensed", Typeface.BOLD);
+            text,
+            15,
+            bg == TEAL || bg == INK ? WHITE : INK,
+            bg == GOLD ? "serif" : "sans-serif",
+            Typeface.BOLD);
     b.setGravity(Gravity.CENTER);
     b.setMinHeight(dp(46));
     pad(b, 10, 8);
-    b.setBackground(
-        new RippleDrawable(ColorStateList.valueOf(0x33000000), plate(bg, 9, true), null));
+    b.setBackground(new RippleDrawable(ColorStateList.valueOf(0x33000000), shadow(bg, 4, 2), null));
     b.setFocusable(true);
     b.setOnClickListener(v -> action.run());
     return b;
@@ -155,7 +200,18 @@ public final class GameActivity extends Activity {
     ring = null;
     countdown = null;
     frame = new FrameLayout(this);
-    frame.setBackgroundColor(PAPER);
+    android.graphics.Bitmap tile =
+        android.graphics.Bitmap.createBitmap(
+            dp(4), dp(4), android.graphics.Bitmap.Config.ARGB_8888);
+    tile.eraseColor(PAPER);
+    android.graphics.Paint dot = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+    dot.setColor(0x2772552b);
+    new android.graphics.Canvas(tile)
+        .drawCircle(dp(2), dp(2), .6f * getResources().getDisplayMetrics().density, dot);
+    BitmapDrawable paper = new BitmapDrawable(getResources(), tile);
+    paper.setTileModeXY(
+        android.graphics.Shader.TileMode.REPEAT, android.graphics.Shader.TileMode.REPEAT);
+    frame.setBackground(paper);
     frame.setOnApplyWindowInsetsListener(
         (v, insets) -> {
           v.setPadding(
@@ -175,15 +231,23 @@ public final class GameActivity extends Activity {
     frame.addView(screen);
     setContentView(frame);
     LinearLayout bar = row();
-    bar.setBackgroundColor(INK);
-    pad(bar, 14, 3);
-    TextView name = label(barTitle, 16, GOLD, "sans-serif-condensed", Typeface.BOLD);
-    name.setLetterSpacing(.07f);
-    half(bar, name, 0);
+    bar.setBackgroundColor(WHITE);
+    pad(bar, 8, 5);
+    boolean landing = destination.equals("home");
+    ImageView logo = art(R.drawable.brand_tv);
+    bar.addView(logo, dp(28), dp(28));
+    TextView name = title(landing ? "When the Heck?!" : barTitle, landing ? 13 : 12);
+    half(bar, name, 5);
+    if (landing) {
+      TextView help = button("How to play", WHITE, this::startPractice);
+      help.setTextSize(12);
+      pad(help, 7, 4);
+      bar.addView(help);
+    }
     mute =
         button(
             "",
-            INK,
+            WHITE,
             () -> {
               muted = !muted;
               prefs.edit().putBoolean("muted", muted).apply();
@@ -193,24 +257,40 @@ public final class GameActivity extends Activity {
     effectsToggle =
         button(
             "",
-            INK,
+            WHITE,
             () -> {
               fxMuted = !fxMuted;
               prefs.edit().putBoolean("fxMuted", fxMuted).apply();
               muteLabel();
             });
+    mute.setTextSize(13);
+    effectsToggle.setTextSize(12);
+    pad(mute, 5, 3);
+    pad(effectsToggle, 5, 3);
     muteLabel();
     bar.addView(mute);
     bar.addView(effectsToggle);
     screen.addView(bar, -1, -2);
+    View rule = new View(this);
+    rule.setBackgroundColor(INK);
+    screen.addView(rule, -1, dp(2));
+    if (!landing) {
+      LinearLayout panel = column();
+      panel.setBackground(shadow(WHITE, 7, 4));
+      pad(panel, 4, 5);
+      LinearLayout.LayoutParams bounds = new LinearLayout.LayoutParams(-1, 0, 1);
+      bounds.setMargins(dp(8), dp(9), dp(8), dp(9));
+      screen.addView(panel, bounds);
+      screen = panel;
+    }
     body = column();
-    pad(body, 16, 12);
+    pad(body, landing ? 14 : 10, 12);
   }
 
   private void muteLabel() {
-    effectsToggle.setText(fxMuted ? "FX off" : "FX on");
+    effectsToggle.setText(fxMuted ? "FX ×" : "FX");
     effectsToggle.setContentDescription(fxMuted ? "Unmute answer tones" : "Mute answer tones");
-    mute.setText(muted ? "Music off" : "Music on");
+    mute.setText(page.equals("home") ? (muted ? "♫ ×" : "♫") : (muted ? "Music off" : "Music on"));
     mute.setContentDescription(muted ? "Unmute music" : "Mute music");
   }
 
@@ -241,46 +321,113 @@ public final class GameActivity extends Activity {
     resetHand();
     begin("home", "WHEN THE HECK?!");
     scrollBody();
-    LinearLayout poster = column();
-    pad(poster, 16, 16);
-    poster.setGravity(Gravity.CENTER);
-    poster.setBackground(plate(GOLD, 18, true));
+    ImageView poster = art(R.drawable.poster);
+    poster.setAdjustViewBounds(true);
+    poster.setMaxHeight(dp(300));
+    poster.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_YES);
+    poster.setContentDescription("On air. When the Heck?! Think Fast. Beat the Past.");
     block(body, poster, 0);
-    ImageView host = new ImageView(this);
-    host.setImageResource(com.whentheheck.game.R.drawable.host);
-    host.setScaleType(ImageView.ScaleType.FIT_CENTER);
-    host.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-    poster.addView(host, -1, dp(128));
-    TextView masthead = title("When the Heck?!", 36);
-    centered(masthead);
-    block(poster, masthead, 4);
-    TextView strap = tag("THINK FAST. BEAT THE PAST.");
-    centered(strap);
-    block(poster, strap, 5);
-    block(body, tag("SINGLE PLAYER"), 18);
-    block(body, title("Pick your trivia pack", 25), 4);
+    LinearLayout section = row();
+    block(body, section, 16);
+    TextView star = label("✦", 22, 0xffd83a34, "sans-serif", 1);
+    section.addView(star);
+    TextView heading = title("Choose your mode", 21);
+    pad(heading, 6, 0);
+    section.addView(heading);
+    View line = new View(this);
+    line.setBackgroundColor(INK);
+    section.addView(line, new LinearLayout.LayoutParams(0, dp(2), 1));
+    block(body, label("Trivia category", 15, INK, "sans-serif", 1), 8);
     LinearLayout packs = row();
-    block(body, packs, 10);
+    block(body, packs, 5);
     for (String id : new String[] {"india", "world"}) {
       boolean active = id.equals(pack);
       TextView choice =
           button(
               id.equals("india") ? "India" : "Rest of the World",
-              active ? TEAL : WHITE,
+              active ? GOLD : WHITE,
               () -> {
                 pack = id;
                 prefs.edit().putString("pack", pack).apply();
                 home();
               });
+      choice.setTypeface(getResources().getFont(R.font.space_grotesk_bold));
       choice.setSelected(active);
       half(packs, choice, id.equals("india") ? 0 : 8);
     }
+    modeCard(
+        R.drawable.buddy,
+        0xfff19979,
+        "Beat Your Buddy",
+        "Invite a friend to a private showdown.",
+        "Play a friend",
+        () -> {
+          quickMode = false;
+          onlineMenu();
+        });
+    modeCard(
+        R.drawable.quick,
+        0xfff7ce61,
+        "Quick Clash",
+        "Go head-to-head with a random rival.",
+        "Find a rival",
+        () -> {
+          quickMode = true;
+          onlineMenu();
+        });
+    modeCard(
+        R.drawable.solo,
+        0xff83b7a6,
+        "Single Player",
+        "Match the years and beat your personal best.",
+        "Play solo",
+        this::soloEntrance);
+    TextView ticker = tag("★  5 ROUNDS  ✦  40 SECONDS PER ROUND  ✦  1–2 PLAYERS");
+    ticker.setTextSize(9);
+    centered(ticker);
+    block(body, ticker, 13);
+    soundtrack();
+  }
+
+  private void modeCard(
+      int icon, int color, String name, String description, String action, Runnable open) {
+    LinearLayout card = column();
+    card.setBackground(shadow(WHITE, 6, 4));
+    card.setPadding(dp(2), dp(2), dp(6), dp(6));
+    block(body, card, 11);
+    LinearLayout top = row();
+    top.setBackground(plate(color, 3, false));
+    pad(top, 10, 8);
+    card.addView(top, -1, -2);
+    top.addView(art(icon), dp(48), dp(43));
+    LinearLayout copy = column();
+    half(top, copy, 9);
+    block(copy, title(name, 18), 0);
+    block(copy, label(description, 13, INK, "sans-serif", 0), 1);
+    View divider = new View(this);
+    divider.setBackgroundColor(INK);
+    card.addView(divider, -1, dp(2));
+    LinearLayout foot = row();
+    pad(foot, 12, 4);
+    card.addView(foot, -1, -2);
+    half(foot, tag(action.toUpperCase(Locale.ROOT)), 0);
+    foot.addView(title("→", 16));
+    card.setContentDescription(name + ". " + description + " " + action);
+    card.setFocusable(true);
+    card.setOnClickListener(v -> open.run());
+  }
+
+  private void soloEntrance() {
+    begin("soloEntrance", "Contestant entrance");
+    scrollBody();
+    body.addView(art(R.drawable.solo), dp(62), dp(58));
+    block(body, title("Single Player", 26), 8);
     block(
         body,
-        label("5 rounds  •  40 seconds each  •  Best " + best() + "/20", 16, INK, "sans-serif", 0),
-        12);
-    block(body, button("Play solo", CORAL, this::startSolo), 12);
-    block(body, button("Play with others online", WHITE, this::onlineMenu), 10);
+        label(packName() + " · Personal best: " + best() + "/20", 16, INK, "sans-serif", 0),
+        10);
+    block(body, button("Start solo run →", GOLD, this::startSolo), 18);
+    block(body, button("Back to packs", WHITE, this::home), 9);
     soundtrack();
   }
 
@@ -298,6 +445,7 @@ public final class GameActivity extends Activity {
   }
 
   private void resetHand() {
+    undoStack.clear();
     Arrays.fill(choices, 0);
     selected = 0;
     submitting = false;
@@ -364,17 +512,111 @@ public final class GameActivity extends Activity {
   private void board(String[] titles, int[] years, int round, String score) {
     begin("playing", "ROUND " + round + " OF 5");
     LinearLayout boardHead = column();
-    pad(boardHead, 14, 8);
+    pad(boardHead, 10, 8);
     screen.addView(boardHead, -1, -2);
+    scoreStrip(boardHead, score);
     LinearLayout line = row();
-    block(boardHead, line, 0);
+    block(boardHead, line, 6);
     LinearLayout caption = column();
     half(line, caption, 0);
-    block(caption, tag(packName().toUpperCase(Locale.ROOT) + "   •   " + score), 0);
+    block(caption, tag(packName().toUpperCase(Locale.ROOT)), 0);
     block(caption, title("Match the years", 25), 2);
     ring = new CountdownRing(this);
-    line.addView(ring, dp(58), dp(58));
-    prompt = label("", 15, INK, "sans-serif", 0);
+    line.addView(ring, dp(75), dp(34));
+    yearBank(boardHead, years);
+    pad(body, 10, 0);
+    scrollBody();
+    eventCards(titles);
+    LinearLayout foot = column();
+    pad(foot, 10, 8);
+    screen.addView(foot, -1, -2);
+    handControls(foot);
+  }
+
+  private void scoreStrip(LinearLayout parent, String score) {
+    LinearLayout strip = row();
+    strip.setBackground(plate(0xffaad4c0, 1, true));
+    strip.setPadding(dp(2), dp(2), dp(2), dp(2));
+    block(parent, strip, 0);
+    if (solo != null) {
+      scoreCell(strip, "Correct guesses", score, 0xffaad4c0);
+      scoreCell(strip, "Personal best", best() + " / 20", 0xffaad4c0);
+    } else {
+      JSONArray players = snapshot.optJSONArray("players");
+      for (int i = 0; i < players.length(); i++) {
+        JSONObject player = players.optJSONObject(i);
+        String side = player.optString("id").equals(snapshot.optString("you")) ? "You" : "Rival";
+        scoreCell(
+            strip,
+            side + " · " + player.optString("name"),
+            String.valueOf(player.optInt("score")),
+            i == 0 ? 0xfff39a78 : 0xff91c5ba);
+      }
+    }
+  }
+
+  private void scoreCell(LinearLayout strip, String name, String score, int color) {
+    LinearLayout cell = column();
+    cell.setBackgroundColor(color);
+    pad(cell, 7, 3);
+    block(cell, label(name, 12, INK, "sans-serif", 1), 0);
+    block(cell, label(score, 16, INK, "sans-serif-condensed", 1), 0);
+    half(strip, cell, 0);
+  }
+
+  private void startPractice() {
+    resetHand();
+    lastVerdict = "";
+    showPractice(false);
+  }
+
+  private void showPractice(boolean reveal) {
+    begin(reveal ? "practiceResult" : "practice", "Practice reel");
+    scrollBody();
+    LinearLayout top = row();
+    block(body, top, 0);
+    half(top, title("How to play", 24), 0);
+    TextView close = button("×", WHITE, this::home);
+    close.setContentDescription("Close practice");
+    top.addView(close);
+    block(
+        body,
+        label(
+            "Match four years to four events in 40 seconds. Drag a year onto an event, or tap the"
+                + " year and then the event. In Single Player, every correct year earns one point"
+                + " toward your best out of 20. In a duel, match all four to score; the final round"
+                + " pays double.",
+            15,
+            INK,
+            "sans-serif",
+            0),
+        10);
+    if (reveal) {
+      boolean right = Arrays.equals(PRACTICE_SOLUTION, choices);
+      TextView badge = title(right ? "✓ Correct!" : "✕ Wrong!", 26);
+      centered(badge);
+      pad(badge, 6, 10);
+      badge.setTextColor(WHITE);
+      badge.setBackground(shadow(right ? TEAL : 0xffa52e22, 3, 3));
+      block(body, badge, 16);
+      pulseOnce(badge, right, 0);
+      for (int year : PRACTICE_BANK) {
+        for (int i = 0; i < 4; i++)
+          if (PRACTICE_SOLUTION[i] == year) timelineRow(year, PRACTICE_TITLES[i]);
+      }
+      block(body, button("Got it!", GOLD, this::home), 14);
+    } else {
+      block(body, title("Match the years", 21), 15);
+      yearBank(body, PRACTICE_BANK);
+      eventCards(PRACTICE_TITLES);
+      handControls(body);
+    }
+    soundtrack();
+  }
+
+  private void yearBank(LinearLayout boardHead, int[] years) {
+    prompt = tag("");
+    prompt.setLetterSpacing(.01f);
     block(boardHead, prompt, 5);
     LinearLayout bank = row();
     block(boardHead, bank, 7);
@@ -388,6 +630,7 @@ public final class GameActivity extends Activity {
                 selected = selected == year ? 0 : year;
                 paintHand();
               });
+      chip.setTypeface(getResources().getFont(R.font.space_mono));
       chips[i] = chip;
       chip.setTag(year);
       half(bank, chip, i == 0 ? 0 : 5);
@@ -402,17 +645,22 @@ public final class GameActivity extends Activity {
                 0);
           });
     }
-    pad(body, 14, 0);
-    scrollBody();
+  }
+
+  private void eventCards(String[] titles) {
     for (int i = 0; i < 4; i++) {
       final int pos = i;
       LinearLayout card = row();
       pad(card, 9, 9);
-      card.setMinimumHeight(dp(64));
+      card.setMinimumHeight(dp(51));
       card.setBackground(plate(WHITE, 9, true));
       block(body, card, 6);
-      TextView event = label(titles[i], 17, INK, "sans-serif", Typeface.BOLD);
-      half(card, event, 0);
+      TextView key = tag(String.valueOf("ABCD".charAt(i)));
+      key.setBackground(plate(PAPER, 1, true));
+      pad(key, 4, 3);
+      card.addView(key);
+      TextView event = label(titles[i], 15, INK, "sans-serif", Typeface.BOLD);
+      half(card, event, 7);
       TextView slot = label("", 16, TEAL, "sans-serif-condensed", 1);
       slot.setGravity(Gravity.CENTER);
       pad(slot, 4, 5);
@@ -425,7 +673,8 @@ public final class GameActivity extends Activity {
           v -> {
             if (selected != 0) assign(pos, selected);
             else if (choices[pos] != 0) {
-              selected = choices[pos];
+              rememberHand();
+              selected = 0;
               choices[pos] = 0;
               paintHand();
             } else {
@@ -440,21 +689,61 @@ public final class GameActivity extends Activity {
             if (e.getAction() == DragEvent.ACTION_DRAG_ENTERED)
               v.setBackground(plate(GOLD, 9, true));
             if (e.getAction() == DragEvent.ACTION_DRAG_EXITED
-                || e.getAction() == DragEvent.ACTION_DRAG_ENDED)
-              v.setBackground(plate(WHITE, 9, true));
+                || e.getAction() == DragEvent.ACTION_DRAG_ENDED) cardStyle(pos);
             return true;
           });
     }
-    LinearLayout foot = column();
-    pad(foot, 14, 8);
-    screen.addView(foot, -1, -2);
-    lock = button("Lock it in", TEAL, this::lockAnswer);
-    block(foot, lock, 0);
+  }
+
+  private void handControls(LinearLayout container) {
+    LinearLayout controls = row();
+    block(container, controls, 8);
+    undo =
+        button(
+            "↶ Undo",
+            WHITE,
+            () -> {
+              if (!editable() || undoStack.isEmpty()) return;
+              System.arraycopy(undoStack.pop(), 0, choices, 0, 4);
+              selected = 0;
+              paintHand();
+            });
+    reset =
+        button(
+            "Reset",
+            WHITE,
+            () -> {
+              if (!editable()) return;
+              resetHand();
+              paintHand();
+            });
+    lock = button("Lock it in!", GOLD, this::lockAnswer);
+    undo.setTextSize(13);
+    reset.setTextSize(13);
+    lock.setTextSize(14);
+    controls.addView(undo);
+    controls.addView(reset);
+    half(controls, lock, 4);
     paintHand();
   }
 
+  private void cardStyle(int pos) {
+    ((View) slots[pos].getParent())
+        .setBackground(shadow(choices[pos] == 0 ? 0xfffff8e6 : 0xffa5d5c1, 4, 2));
+  }
+
+  private void rememberHand() {
+    if (undoStack.size() == 64) undoStack.removeLast();
+    undoStack.push(choices.clone());
+  }
+
+  private boolean editable() {
+    return page.equals("practice") || (page.equals("playing") && !submitting && timeLeft() > 0);
+  }
+
   private void assign(int pos, int year) {
-    if (!page.equals("playing") || submitting || timeLeft() <= 0) return;
+    if (!editable()) return;
+    if (choices[pos] != year) rememberHand();
     for (int i = 0; i < 4; i++) if (choices[i] == year) choices[i] = choices[pos];
     choices[pos] = year;
     selected = 0;
@@ -467,27 +756,39 @@ public final class GameActivity extends Activity {
       int year = (Integer) chips[i].getTag();
       boolean used = false;
       for (int pick : choices) used |= pick == year;
-      chips[i].setBackground(plate(selected == year ? GOLD : (used ? 0xffe0d5bf : WHITE), 8, true));
+      chips[i].setBackground(shadow(selected == year ? INK : (used ? 0xffcde4d8 : GOLD), 4, 2));
+      chips[i].setTextColor(selected == year ? WHITE : INK);
       chips[i].setSelected(selected == year);
-      slots[i].setText(choices[i] == 0 ? "＋" : String.valueOf(choices[i]));
-      slots[i].setBackground(plate(choices[i] == 0 ? PAPER : GOLD, 7, false));
+      slots[i].setText(choices[i] == 0 ? "Year" : String.valueOf(choices[i]));
+      GradientDrawable slotStyle = plate(choices[i] == 0 ? 0xfffff8e6 : GOLD, 1, false);
+      if (choices[i] == 0) slotStyle.setStroke(dp(1), INK, dp(3), dp(2));
+      else slotStyle.setStroke(dp(2), INK);
+      slots[i].setBackground(slotStyle);
+      slots[i].setTextColor(INK);
+      cardStyle(i);
       if (choices[i] != 0) filled++;
     }
     prompt.setText(
-        selected == 0
-            ? "Hold and drag a year, or tap a year and an event."
-            : "Tap the event for " + selected + ".");
+        (selected == 0 ? "Drag a year, or tap year → event" : "Tap the event for " + selected)
+            + "   "
+            + filled
+            + " / 4");
+    undo.setEnabled(!submitting && !undoStack.isEmpty());
+    undo.setAlpha(undo.isEnabled() ? 1f : .54f);
+    reset.setEnabled(!submitting && (filled != 0 || selected != 0));
+    reset.setAlpha(reset.isEnabled() ? 1f : .54f);
     lock.setEnabled(filled == 4 && !submitting);
-    lock.setAlpha(lock.isEnabled() ? 1f : .58f);
-    lock.setText(
-        submitting
-            ? "Locking in…"
-            : filled == 4 ? "Lock it in" : "Lock it in   ·   " + filled + "/4");
+    lock.setAlpha(lock.isEnabled() ? 1f : .54f);
+    lock.setText(submitting ? "Locking in…" : "Lock it in!");
   }
 
   private void lockAnswer() {
-    if (!page.equals("playing") || submitting || timeLeft() <= 0) return;
+    if (!editable()) return;
     for (int pick : choices) if (pick == 0) return;
+    if (page.equals("practice")) {
+      showPractice(true);
+      return;
+    }
     if (solo != null) {
       finishSoloRound(true);
       return;
@@ -516,33 +817,35 @@ public final class GameActivity extends Activity {
     scrollBody();
     body.setGravity(Gravity.CENTER_VERTICAL);
     boolean right = matches == 4;
-    TextView badge =
-        label(
-            right ? "✓  All correct!" : "✕  " + matches + " of 4 correct",
-            29,
-            right ? WHITE : INK,
-            "sans-serif-condensed",
-            1);
+    boolean partial = solo != null && matches > 0 && !right;
+    TextView badge = title((right ? "✓ " : partial ? "★ " : "✕ ") + matches + " / 4 matched", 24);
     centered(badge);
-    pad(badge, 8, 14);
-    badge.setBackground(plate(right ? TEAL : CORAL, 12, true));
+    pad(badge, 8, 12);
+    badge.setTextColor(partial ? INK : WHITE);
+    badge.setBackground(shadow(right ? TEAL : partial ? GOLD : 0xffa52e22, 2, 3));
     block(body, badge, 4);
     pulseOnce(badge, right, round);
     TextView tally = tag(score);
     centered(tally);
     block(body, tally, 10);
-    for (int i = 0; i < 4; i++) {
-      TextView answer =
-          label(
-              (choices[i] == years[i] ? "✓  " : "✕  ") + years[i] + "   " + titles[i],
-              16,
-              INK,
-              "sans-serif",
-              0);
-      pad(answer, 10, 9);
-      answer.setBackground(plate(WHITE, 8, true));
-      block(body, answer, 6);
-    }
+    int[] ascending = years.clone();
+    Arrays.sort(ascending);
+    for (int year : ascending)
+      for (int i = 0; i < 4; i++)
+        if (years[i] == year) timelineRow(year, (choices[i] == year ? "✓ " : "✕ ") + titles[i]);
+  }
+
+  private void timelineRow(int year, String event) {
+    LinearLayout item = row();
+    item.setBackground(plate(0xfffff8e6, 3, true));
+    pad(item, 8, 8);
+    block(body, item, 6);
+    TextView stamp = tag(String.valueOf(year));
+    stamp.setTextColor(WHITE);
+    stamp.setBackgroundColor(INK);
+    pad(stamp, 4, 4);
+    item.addView(stamp);
+    half(item, label(event, 15, INK, "sans-serif", 1), 8);
   }
 
   private void pulseOnce(View view, boolean right, int round) {
@@ -566,26 +869,32 @@ public final class GameActivity extends Activity {
       room = null;
     }
     snapshot = null;
-    begin("onlineMenu", "ONLINE MULTIPLAYER");
+    begin("onlineMenu", "Contestant entrance");
     scrollBody();
-    block(body, title("Play a duel", 32), 12);
+    body.addView(art(quickMode ? R.drawable.quick : R.drawable.buddy), dp(60), dp(56));
+    block(body, title(quickMode ? "Quick Clash" : "Beat Your Buddy", 26), 12);
     block(body, tag("PACK  •  " + packName().toUpperCase(Locale.ROOT)), 8);
     EditText nick = input("Your nickname", prefs.getString("nickname", ""), 20);
     block(body, nick, 16);
-    block(body, button("Find a player", CORAL, () -> enterRoom("find_match", nick, null)), 10);
-    block(body, button("Create private room", TEAL, () -> enterRoom("create_room", nick, null)), 8);
-    EditText code = input("Room code", "", 6);
-    code.setInputType(
-        android.text.InputType.TYPE_CLASS_TEXT
-            | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
-    block(body, code, 22);
-    block(body, button("Join room", WHITE, () -> enterRoom("join_room", nick, code)), 8);
+    if (quickMode) {
+      block(body, button("Find a rival →", GOLD, () -> enterRoom("find_match", nick, null)), 12);
+    } else {
+      block(
+          body, button("Create private room", GOLD, () -> enterRoom("create_room", nick, null)), 8);
+      EditText code = input("Room code", "", 6);
+      code.setInputType(
+          android.text.InputType.TYPE_CLASS_TEXT
+              | android.text.InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS);
+      block(body, code, 22);
+      block(body, button("Join room", WHITE, () -> enterRoom("join_room", nick, code)), 8);
+    }
     block(body, button("Back to packs", PAPER, this::home), 18);
     soundtrack();
   }
 
   private EditText input(String hint, String value, int length) {
     EditText edit = new EditText(this);
+    edit.setTypeface(getResources().getFont(R.font.space_grotesk));
     edit.setSingleLine(true);
     edit.setHint(hint);
     edit.setText(value);
@@ -898,6 +1207,10 @@ public final class GameActivity extends Activity {
   @Override
   protected void onSaveInstanceState(Bundle state) {
     super.onSaveInstanceState(state);
+    state.putString("screen", page);
+    Bundle history = new Bundle();
+    for (int[] prior : undoStack) history.putIntArray(String.valueOf(history.size()), prior);
+    state.putBundle("handHistory", history);
     state.putSerializable("solo", solo);
     state.putLong("pausedAt", pausedAt == 0 ? now() : pausedAt);
     state.putIntArray("choices", choices);
@@ -916,6 +1229,8 @@ public final class GameActivity extends Activity {
       return;
     }
     if (page.equals("final")
+        || page.startsWith("practice")
+        || page.equals("soloEntrance")
         || page.equals("onlineMenu")
         || page.equals("waiting")
         || page.equals("lobby")) {

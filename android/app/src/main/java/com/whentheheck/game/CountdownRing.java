@@ -6,10 +6,14 @@ import android.view.View;
 
 final class CountdownRing extends View {
   private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-  private int seconds = -1;
+  private int seconds = 0;
+  private final Path outline = new Path(), segment = new Path();
+  private final PathMeasure measure = new PathMeasure();
 
   CountdownRing(Context context) {
     super(context);
+    paint.setTypeface(getResources().getFont(R.font.space_mono));
+    paint.setTextAlign(Paint.Align.CENTER);
   }
 
   void seconds(int value) {
@@ -21,22 +25,21 @@ final class CountdownRing extends View {
 
   @Override
   protected void onDraw(Canvas canvas) {
-    float half = Math.min(getWidth(), getHeight()) / 2f, x = getWidth() / 2f, y = getHeight() / 2f;
-    float radius = half * .87f, weight = half * .20f;
+    canvas.save();
+    canvas.scale(getWidth() / 88f, getHeight() / 40f);
+    paint.setStyle(Paint.Style.STROKE);
+    paint.setStrokeWidth(6);
+    paint.setColor(seconds > 10 ? 0xff287f79 : 0xffd83a34);
+    outline.reset();
+    outline.addRoundRect(3, 3, 85, 37, 9, 9, Path.Direction.CW);
+    measure.setPath(outline, true);
+    segment.reset();
+    measure.getSegment(0, measure.getLength() * seconds / 40f, segment, true);
+    canvas.drawPath(segment, paint);
     paint.setStyle(Paint.Style.FILL);
     paint.setColor(GameActivity.INK);
-    canvas.drawCircle(x, y, half, paint);
-    paint.setStyle(Paint.Style.STROKE);
-    paint.setStrokeWidth(weight);
-    paint.setColor(seconds > 10 ? GameActivity.GOLD : GameActivity.CORAL);
-    canvas.drawArc(
-        x - radius, y - radius, x + radius, y + radius, -90, 360 * seconds / 40f, false, paint);
-    paint.setStyle(Paint.Style.FILL);
-    paint.setColor(GameActivity.PAPER);
-    paint.setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD));
-    paint.setTextAlign(Paint.Align.CENTER);
-    paint.setTextSize(half * .98f);
-    canvas.drawText(
-        Integer.toString(seconds), x, y - (paint.ascent() + paint.descent()) / 2, paint);
+    paint.setTextSize(18);
+    canvas.drawText(seconds + "s", 44, 20 - (paint.ascent() + paint.descent()) / 2, paint);
+    canvas.restore();
   }
 }

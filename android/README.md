@@ -8,13 +8,15 @@ The Android game runs on Android 8.0 or newer. Solo play uses native Android scr
 2. Open the downloaded APK. If Android prompts you, allow this installation from your browser or Files app.
 3. Tap **Install** or **Update**, then **Open**. The app appears in your app drawer as **When the Heck?!** with the question-mark TV icon.
 
-Version 2.0 uses the same application ID and test signing certificate as the earlier Railway wrapper. Native solo records start fresh on this version. Subsequent updates preserve those records when installed over this APK.
+Version 2.1 installs over the signed 2.0 APK and keeps your native solo records and audio preferences.
 
 ## Play
 
-Choose **India** or **Rest of the World** and tap **Play solo**. Hold and drag a year onto an event, or tap a year and then tap the event. Place all four years and tap **Lock it in** before the 40 seconds expire. Each correct match earns one point. Five rounds give a maximum score of 20. The app remembers your best completed score for each pack. Solo play pauses while the app is in the background.
+Tap **How to play** on the home screen to try the web game’s untimed practice round. Match all four years and lock in to see the answer timeline. Practice leaves personal bests unchanged.
 
-**Music** and **FX** have separate switches. The soundtrack changes for the last ten seconds. Online duels require internet access and follow the server clock while the app is in the background. Open **Play with others online** to find a player or create or join a private room.
+For a scored game, choose **India** or **Rest of the World**, select **Single Player**, and tap **Start solo run**. Hold and drag a year onto an event, or tap a year and then tap the event. Place all four years and tap **Lock it in** before the 40 seconds expire. Each correct match earns one point. Five rounds give a maximum score of 20. The app remembers your best completed score for each pack. Solo play pauses while the app is in the background.
+
+**Music** and **FX** have separate switches. The soundtrack changes for the last ten seconds. Online duels require internet access and follow the server clock while the app is in the background. Choose **Quick Clash** to find a rival, or **Beat Your Buddy** to create or join a private room.
 
 ## Build from source
 

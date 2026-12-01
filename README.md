@@ -8,7 +8,7 @@ Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-l
 
 ## Test on Android
 
-[Download the signed device-test APK](https://github.com/nabinpatra007/when-the-heck/raw/refs/heads/main/android/downloads/when-the-heck-android-test.apk) from this private repository. Version 2.0 runs natively on Android 8 and later, with offline solo play and online multiplayer rooms. [Phone installation instructions](android/README.md)
+[Download the signed device-test APK](https://github.com/nabinpatra007/when-the-heck/raw/refs/heads/main/android/downloads/when-the-heck-android-test.apk) from this private repository. Version 2.1 runs natively on Android 8 and later, with offline solo play and online multiplayer rooms. [Phone installation instructions](android/README.md)
 
 ## Play on your computer
 
