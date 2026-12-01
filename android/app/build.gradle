@@ -9,7 +9,16 @@ android {
         applicationId 'com.whentheheck.game.test'
         minSdk 26
         targetSdk 35
-        versionCode 1
-        versionName '1.0-test'
+        versionCode 2
+        versionName '2.0'
     }
 }
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    implementation('io.socket:socket.io-client:2.1.2') {
+        exclude group: 'org.json', module: 'json'
+    }
+}
+
+android.sourceSets.main.assets.srcDir '../../client/src/audio'
