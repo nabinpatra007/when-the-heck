@@ -7,14 +7,15 @@ export const tutorialCards = [
   { id: 'c', title: 'The Titanic sinks on its maiden voyage' },
   { id: 'd', title: 'Mary Shelley’s Frankenstein is first published' },
 ];
-export function Verdict({
-  correct,
-  matched,
-}: {
-  correct: boolean;
-  matched?: number;
-}) {
-  const partial = matched !== undefined && matched > 0 && !correct;
+const outcomes = {
+  0: { color: 'wrong', text: 'No matches' },
+  1: { color: 'one', text: 'One match' },
+  2: { color: 'half', text: 'Half right!' },
+  4: { color: 'right', text: 'Perfect!' },
+} as const;
+
+export function Verdict({ matched }: { matched: number }) {
+  const outcome = outcomes[matched as keyof typeof outcomes];
   const [spotlight, setSpotlight] = useState(true);
   useEffect(() => {
     const timer = window.setTimeout(() => setSpotlight(false), 1300);
@@ -22,18 +23,9 @@ export function Verdict({
   }, []);
   return (
     <div className={'round-verdict' + (spotlight ? ' spotlight' : '')}>
-      <span
-        className={
-          'verdict ' + (correct ? 'right' : partial ? 'partial' : 'wrong')
-        }
-        role="status"
-      >
-        <b aria-hidden="true">{correct ? '✓' : partial ? '★' : '✕'}</b>
-        {matched !== undefined
-          ? matched + ' / 4 matched'
-          : correct
-            ? 'Correct!'
-            : 'Wrong!'}
+      <span className={'verdict ' + outcome.color} role="status">
+        <strong>{matched} / 4</strong>
+        <span>{outcome.text}</span>
       </span>
     </div>
   );
@@ -106,7 +98,16 @@ export function Board({
   }
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if (closed || e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (document.querySelector('.player-menu[open]')) return;
+      if (
+        closed ||
+        e.repeat ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.target instanceof HTMLSelectElement
+      )
+        return;
       if (/^[1-4]$/.test(e.key)) select(Number(e.key) - 1);
       else if (/^[a-d]$/i.test(e.key))
         target(cards['abcd'.indexOf(e.key.toLowerCase())].id);

@@ -1,6 +1,6 @@
 # The event bank
 
-The first edition has 417 verified cards, spanning 1066–2024 across 16 categories. Of these, 136 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
+The web catalog has 513 verified cards, spanning 1066–2024 across 16 categories. Of these, 196 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
 
 ## Add a card
 
@@ -24,3 +24,5 @@ Original captions were written for this game. Individual records carry their own
 - Food, toy and brand milestones use McDonald’s, LEGO and Tata corporate timelines. Exploratory voyages use The Exploration Museum.
 
 For any correction, update the title, fact or date and retain the original ID. Set the card to pending while resolving a disputed year.
+
+Player-facing topics group these editorial categories in `server/src/topics.ts`. Additional dated records cover Olympic hockey results, IPL titles, National Games hosts, state and union territory formation, national parks, first ascents, UNESCO inscriptions, UN admissions, and ISRO missions. Keep at least twenty distinct verified years per region and topic so any five-round draw remains possible.

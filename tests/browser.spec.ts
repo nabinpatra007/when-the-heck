@@ -20,6 +20,9 @@ test('two independent contestants finish a full match on mobile and desktop', as
   for (const p of [a, b])
     p.on('pageerror', (err) => failures.push(err.message));
   await a.goto(baseURL!);
+  await a
+    .getByRole('button', { name: 'Historical Events', exact: true })
+    .click();
   await a.getByRole('button', { name: /Beat Your Buddy/ }).click();
   await a.getByLabel('Contestant nickname').fill('Anita');
   await a.getByRole('button', { name: 'Create room →' }).click();
@@ -40,10 +43,14 @@ test('two independent contestants finish a full match on mobile and desktop', as
     }
     const names = await a.locator('.event strong').allTextContents();
     expect(names).toEqual(await b.locator('.event strong').allTextContents());
+    await expect(a.locator('.gameTop')).toContainText('Historical Events');
+    await expect(b.locator('.gameTop')).toContainText('Historical Events');
     const ordered = names
       .map((name, i) => ({ i, year: bank.find((e) => e.title === name)!.year }))
       .sort((a, b) => a.year - b.year);
     if (r === 1) {
+      await expect(a.locator('.round-bezel')).toHaveCSS('position', 'fixed');
+      await expect(b.locator('.round-bezel')).toHaveCSS('position', 'absolute');
       expect(
         await a.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,
@@ -80,7 +87,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
     }
     await a.getByRole('button', { name: 'Lock it in!' }).click();
     await expect(a.locator('.spotlight .verdict')).toContainText(
-      r === 2 ? 'Wrong!' : 'Correct!',
+      r === 2 ? 'No matches' : 'Perfect!',
     );
     const centered = await a.locator('.spotlight .verdict').evaluate((el) => {
       const box = el.getBoundingClientRect();
@@ -94,9 +101,9 @@ test('two independent contestants finish a full match on mobile and desktop', as
     await b.getByRole('button', { name: 'Lock it in!' }).focus();
     await b.keyboard.press('Enter');
     await expect(a.locator('.round-verdict')).toContainText(
-      r === 2 ? 'Wrong!' : 'Correct!',
+      r === 2 ? 'No matches' : 'Perfect!',
     );
-    await expect(b.locator('.round-verdict')).toContainText('Correct!');
+    await expect(b.locator('.round-verdict')).toContainText('Perfect!');
     await expect(a.locator('.timeline li')).toHaveCount(4);
     await expect(b.locator('.timeline li')).toHaveCount(4);
   }
@@ -109,11 +116,16 @@ test('two independent contestants finish a full match on mobile and desktop', as
 });
 test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByLabel('Nickname', { exact: true }).fill('Riya');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByRole('button', { name: 'Mute sound' }).click();
   await page.reload();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Unmute sound' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.getByRole('button', { name: /How to play/ }).click();
   for (const [slot, i] of [3, 1, 2, 0].entries()) {
@@ -121,7 +133,7 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
     await page.locator('.event').nth(i).click();
   }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
-  await expect(page.locator('dialog .verdict')).toContainText('Correct!');
+  await expect(page.locator('dialog .verdict')).toContainText('Perfect!');
   await expect(page.locator('dialog .verdict')).toHaveCSS(
     'animation-name',
     'none',
@@ -129,9 +141,14 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await expect(page.locator('dialog .spotlight')).toHaveCount(0);
   await page.getByRole('button', { name: 'Got it!' }).click();
   await page.getByRole('button', { name: /Single Player/ }).click();
-  await page.getByLabel('Contestant nickname').fill('Test');
+  await expect(page.getByLabel('Contestant nickname')).toHaveValue('Riya');
+  await expect(page.locator('button.how')).toHaveCount(0);
   await page.getByRole('button', { name: /Start solo run/ }).click();
   await expect(page.locator('.event')).toHaveCount(4);
+  await expect(page.locator('button.how')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(page.getByRole('button', { name: /Leave run/ })).toBeVisible();
+  await expect(page.getByText('Personal best on this browser')).toBeVisible();
   const hand = await page.locator('.event strong').allTextContents();
   await page.getByRole('button', { name: 'Unmute sound' }).click();
   await page.getByRole('button', { name: 'Mute music' }).click();
@@ -139,9 +156,11 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
     page.getByRole('button', { name: 'Unmute music' }),
   ).toBeVisible();
   await page.reload();
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(
     page.getByRole('button', { name: 'Unmute music' }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.locator('.event strong')).toHaveText(hand);
   await expect(page.locator('.solo-score')).toBeVisible();
 });
@@ -195,4 +214,51 @@ test('two tabs in one browser profile stay in matchmaking until a different brow
   await expect(c.locator('.roster')).toContainText('Player0');
   await guest.close();
   await profile.close();
+});
+
+test('theme follows the system, persists overrides, and distinguishes partial matches', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+
+  const root = page.locator('html');
+  const theme = page.getByRole('combobox', { name: 'Color theme' });
+  await expect(theme).toHaveValue('system');
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(root).toHaveAttribute('data-theme', 'light');
+  await theme.selectOption('dark');
+  await page.reload();
+  await expect(root).toHaveAttribute('data-theme', 'dark');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(theme).toHaveValue('dark');
+  await page.getByRole('button', { name: 'Close menu' }).click();
+
+  await page
+    .getByRole('button', { name: 'Historical Events', exact: true })
+    .click();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Historical Events', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  for (const [indices, count, color] of [
+    [[3, 2, 0, 1], 1, 'rgb(145, 197, 186)'],
+    [[3, 1, 0, 2], 2, 'rgb(244, 197, 66)'],
+  ] as const) {
+    await page.getByRole('button', { name: /How to play/ }).click();
+    for (const [slot, event] of indices.entries()) {
+      await page.locator('.year-chip').nth(slot).click();
+      await page.locator('.event').nth(event).click();
+    }
+    await page.getByRole('button', { name: 'Lock it in!' }).click();
+    await expect(page.locator('.verdict strong')).toHaveText(count + ' / 4');
+    await expect(page.locator('.verdict')).toHaveCSS('background-color', color);
+    await page.getByRole('button', { name: 'Got it!' }).click();
+  }
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await theme.selectOption('light');
+  await expect(root).toHaveAttribute('data-theme', 'light');
 });

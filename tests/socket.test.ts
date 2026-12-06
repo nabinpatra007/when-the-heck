@@ -3,6 +3,8 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
+import { topics } from '../shared/topics';
+import { topicPool } from '../server/src/topics';
 import { attachGame } from '../server/src/rooms';
 import type { Snapshot, ServerEvents, Commands } from '../shared/game';
 const bank = JSON.parse(readFileSync('server/data/events.json', 'utf8'));
@@ -90,8 +92,18 @@ it('synchronizes, excludes solution data, rejects invalid/duplicate/stale answer
   const acc = next(a, 'submission_accepted');
   const rivalView = next(b, 'opponent_submitted');
   a.emit('submit_answer', { round: 1, ids });
-  expect((await acc).ownCorrect).toBe(false);
-  expect((await rivalView).ownCorrect).toBeNull();
+  const accepted = await acc;
+  expect(accepted.ownCorrect).toBe(false);
+  expect(accepted.ownMatched).toBe(
+    sa.cards.filter(
+      (card, i) =>
+        bank.find((record: { title: string }) => record.title === card.title)
+          .year === sa.years[i],
+    ).length,
+  );
+  const opponent = await rivalView;
+  expect(opponent.ownCorrect).toBeNull();
+  expect(opponent.ownMatched).toBeNull();
   const dup = next(a, 'game_error');
   a.emit('submit_answer', { round: 1, ids });
   await dup;
@@ -173,20 +185,27 @@ it('finishes all five rounds, caps scores and accepts a mutual rematch in the sa
   expect(again.round).toBe(1);
 });
 
-it.each(['india', 'world'] as const)(
-  'finishes a solo run in the %s category and resets for a replay',
-  async (pack) => {
+it.each(
+  (['india', 'world'] as const).flatMap((pack) =>
+    topics.map((topic) => ({ pack, topic })),
+  ),
+)(
+  'finishes a five-round $pack/$topic run and resets for replay',
+  async ({ pack, topic }) => {
+    const eligible = topicPool(bank, pack, topic);
+    expect(
+      new Set(eligible.map((card) => card.year)).size,
+    ).toBeGreaterThanOrEqual(20);
     const a = await client();
     const seen = new Set<string>();
     a.on('round_started', (s) => {
       expect(s.players).toHaveLength(1);
       expect(s.solo).toBe(true);
       expect(s.pack).toBe(pack);
+      expect(s.topic).toBe(topic);
       const cards = s.cards
         .map((c) => {
-          const record = bank.find(
-            (e: { title: string }) => e.title === c.title,
-          );
+          const record = eligible.find((e) => e.title === c.title)!;
           expect(record.region === 'India').toBe(pack === 'india');
           seen.add(c.title);
           return { id: c.id, year: record.year };
@@ -196,7 +215,7 @@ it.each(['india', 'world'] as const)(
       a.emit('submit_answer', { round: s.round, ids: cards.map((c) => c.id) });
     });
     const final = next(a, 'match_ended');
-    a.emit('create_room', { name: 'Player', solo: true, pack });
+    a.emit('create_room', { name: 'Player', solo: true, pack, topic });
     const s = await final;
     expect(s.players[0].score).toBe(18);
     expect(seen.size).toBe(20);
@@ -215,6 +234,14 @@ it('queues opponents by category', async () => {
   const qb = next(b, 'queued');
   b.emit('find_match', { name: 'Bea', pack: 'world' });
   await qb;
+  const differentTopic = await client();
+  const queued = next(differentTopic, 'queued');
+  differentTopic.emit('find_match', {
+    name: 'Rae',
+    pack: 'india',
+    topic: 'sports',
+  });
+  await queued;
   const found = next(a, 'match_found');
   c.emit('find_match', { name: 'Cam', pack: 'india' });
   const s = await found;

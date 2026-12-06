@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { topics, type Topic } from './topics';
 const name = z
   .string()
   .trim()
@@ -14,13 +15,14 @@ const code = z
   .toUpperCase()
   .regex(/^[A-Z2-9]{6}$/);
 const pack = z.enum(['india', 'world']).default('world');
+const topic = z.enum(topics).default('random');
 export type Pack = z.output<typeof pack>;
 export const schemas = {
   create_room: z
-    .object({ name, pack, solo: z.boolean().default(false) })
+    .object({ name, pack, topic, solo: z.boolean().default(false) })
     .strict(),
   join_room: z.object({ name, code }).strict(),
-  find_match: z.object({ name, pack }).strict(),
+  find_match: z.object({ name, pack, topic }).strict(),
   reconnect_player: z.object({ code, token: z.string().length(48) }).strict(),
   submit_answer: z
     .object({
@@ -76,6 +78,7 @@ export type RoundResult = {
 export type Snapshot = {
   solo: boolean;
   pack: Pack;
+  topic: Topic;
   phase: 'lobby' | 'countdown' | 'playing' | 'results' | 'final';
   code: string;
   you: string;
@@ -91,6 +94,7 @@ export type Snapshot = {
   years: number[]; // Candidate years in ascending order, independent of the shuffled cards.
   ownOrder: string[];
   ownCorrect: boolean | null;
+  ownMatched: number | null;
 };
 export type Notices =
   | 'room_updated'

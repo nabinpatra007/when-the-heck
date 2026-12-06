@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { topics, topicNames, type Topic } from '../../shared/topics';
 import type { Pack } from '../../shared/game';
 export const packNames: Record<Pack, string> = {
   india: 'India',
@@ -54,10 +55,14 @@ export function Landing({
   choose,
   pack,
   setPack,
+  topic,
+  setTopic,
 }: {
   choose: (m: Mode) => void;
   pack: Pack;
   setPack: (p: Pack) => void;
+  topic: Topic;
+  setTopic: (t: Topic) => void;
 }) {
   return (
     <>
@@ -91,20 +96,36 @@ export function Landing({
           <h2>Choose your mode</h2>
           <div />
         </div>
-        <fieldset className="pack-selector">
-          <legend>Trivia category</legend>
-          <div className="tabs">
-            {(['india', 'world'] as const).map((value) => (
-              <button
-                key={value}
-                aria-pressed={pack === value}
-                onClick={() => setPack(value)}
-              >
-                {packNames[value]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <div className="preferences">
+          <fieldset className="pack-selector">
+            <legend>Region</legend>
+            <div className="tabs">
+              {(['india', 'world'] as const).map((value) => (
+                <button
+                  key={value}
+                  aria-pressed={pack === value}
+                  onClick={() => setPack(value)}
+                >
+                  {packNames[value]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          <fieldset className="topic-selector">
+            <legend>Topic</legend>
+            <div className="tabs">
+              {topics.map((value) => (
+                <button
+                  key={value}
+                  aria-pressed={topic === value}
+                  onClick={() => setTopic(value)}
+                >
+                  {topicNames[value]}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+        </div>
         <div className="modeGrid">
           {(
             [

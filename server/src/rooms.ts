@@ -13,7 +13,9 @@ import {
   type Notices,
   type RoundResult,
 } from '../../shared/game';
-import { draw, score, champion, isCorrectOrder, type Entry } from './engine';
+import type { Topic } from '../../shared/topics';
+import { topicPool } from './topics';
+import { draw, score, champion, matchedYears, type Entry } from './engine';
 
 type Peer = Socket<Commands, ServerEvents>;
 type Player = Person & {
@@ -36,6 +38,8 @@ type Room = {
   timer?: NodeJS.Timeout;
   solo: boolean;
   pack: Pack;
+  topic: Topic;
+  pool: EventRecord[];
   winner: string | null;
   forfeit: boolean;
   created: number;
@@ -77,16 +81,11 @@ export function attachGame(
       `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${process.env.PUBLIC_ORIGIN?.startsWith('https:') ? '; Secure' : ''}`,
     ];
   });
-  const pools: Record<Pack, EventRecord[]> = { india: [], world: [] };
-  for (const event of bank) {
-    const isIndian = event.region === 'India';
-    pools[isIndian ? 'india' : 'world'].push(event);
-  }
   const rooms = new Map<string, Room>(),
     members = new Map<string, Room>(),
     queue = new Map<
       Peer,
-      { key: string; name: string; pack: Pack; joined: number }
+      { key: string; name: string; pack: Pack; topic: Topic; joined: number }
     >(),
     rate = new Map<string, { n: number; end: number }>();
   function clean(r: Room) {
@@ -101,10 +100,15 @@ export function attachGame(
     for (const p of r.players)
       if (p.socket) {
         const ownEntry = r.entries.get(p.id);
+        const matched =
+          r.phase === 'playing' && ownEntry
+            ? matchedYears(ownEntry.ids, r.cards)
+            : null;
         const snapshot: Snapshot = {
           code: r.code,
           solo: r.solo,
           pack: r.pack,
+          topic: r.topic,
           phase: r.phase,
           you: p.id,
           round: r.round,
@@ -131,10 +135,8 @@ export function attachGame(
               ? r.cards.map((card) => card.year).sort((a, b) => a - b)
               : [],
           ownOrder: ownEntry?.ids ?? [],
-          ownCorrect:
-            r.phase === 'playing' && ownEntry
-              ? isCorrectOrder(ownEntry.ids, r.cards)
-              : null,
+          ownCorrect: matched === null ? null : matched === 4,
+          ownMatched: matched,
         };
         p.socket.emit(event, snapshot);
       }
@@ -202,7 +204,7 @@ export function attachGame(
   function countdown(r: Room) {
     r.round++;
     r.entries.clear();
-    r.cards = draw(pools[r.pack], r.used, r.round);
+    r.cards = draw(r.pool, r.used, r.round);
     r.phase = 'countdown';
     r.start = Date.now() + timing.count;
     r.deadline = r.start + timing.play;
@@ -237,7 +239,7 @@ export function attachGame(
     }
     send(r, 'player_joined');
   }
-  function room(pack: Pack, solo = false) {
+  function room(pack: Pack, topic: Topic, solo = false) {
     let code = '';
     do {
       code = Array.from(
@@ -248,6 +250,8 @@ export function attachGame(
     const r: Room = {
       code,
       pack,
+      topic,
+      pool: topicPool(bank, pack, topic),
       solo,
       phase: 'lobby',
       players: [],
@@ -361,9 +365,9 @@ export function attachGame(
       if (!r || !p) throw Error('Join a room first.');
       return { r, p };
     }
-    action('create_room', ({ name, pack, solo }) => {
+    action('create_room', ({ name, pack, topic, solo }) => {
       idle();
-      const r = room(pack, solo);
+      const r = room(pack, topic, solo);
       join(r, player(name, key, s));
       if (solo) countdown(r);
     });
@@ -374,19 +378,19 @@ export function attachGame(
         throw Error('That room is full, expired or already playing.');
       join(r, player(name, key, s));
     });
-    action('find_match', ({ name, pack }) => {
+    action('find_match', ({ name, pack, topic }) => {
       idle();
       const match = [...queue].find(
-        ([, v]) => v.key !== key && v.pack === pack,
+        ([, v]) => v.key !== key && v.pack === pack && v.topic === topic,
       );
       if (!match) {
-        queue.set(s, { name, key, pack, joined: Date.now() });
+        queue.set(s, { name, key, pack, topic, joined: Date.now() });
         s.emit('queued');
         return;
       }
       const [other, v] = match;
       queue.delete(other);
-      const r = room(pack);
+      const r = room(pack, topic);
       join(r, player(v.name, v.key, other));
       join(r, player(name, key, s));
       send(r, 'match_found');

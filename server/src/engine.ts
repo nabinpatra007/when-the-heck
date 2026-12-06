@@ -40,9 +40,12 @@ export function draw(pool: EventRecord[], used: Set<string>, round: number) {
   return ordered.map((e) => ({ ...e, id: randomUUID() }));
 }
 export type Entry = { ids: string[]; time: number };
-export function isCorrectOrder(ids: string[], cards: EventRecord[]) {
+export function matchedYears(ids: string[], cards: EventRecord[]) {
   const ordered = [...cards].sort((a, b) => a.year - b.year);
-  return ids.length === 4 && ids.every((id, i) => id === ordered[i]?.id);
+  return ids.filter((id, i) => id === ordered[i]?.id).length;
+}
+export function isCorrectOrder(ids: string[], cards: EventRecord[]) {
+  return ids.length === 4 && matchedYears(ids, cards) === 4;
 }
 export function score(
   ids: string[],
@@ -62,12 +65,8 @@ export function score(
     };
   });
   if (solo) {
-    const ordered = [...cards].sort((a, b) => a.year - b.year);
-    for (const result of results) {
-      result.points = result.order.filter(
-        (id, i) => id === ordered[i]?.id,
-      ).length;
-    }
+    for (const result of results)
+      result.points = matchedYears(result.order, cards);
     return results;
   }
   const first = Math.min(

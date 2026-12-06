@@ -69,13 +69,14 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
   await expect(page.locator('.clockline b')).toHaveText('10s', {
     timeout: 35000,
   });
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await page.getByRole('button', { name: 'Mute music' }).click();
   await expect(page.locator('.clockline b')).toHaveText('9s', {
     timeout: 35000,
   });
   expect(
     Number(
-      await page.locator('.timer-ring rect').getAttribute('stroke-dashoffset'),
+      await page.locator('.round-bezel rect').getAttribute('stroke-dashoffset'),
     ),
   ).toBeGreaterThan(75);
   const before = tracks().length;
@@ -96,12 +97,13 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
 
   // Dealt hands are always shuffled away from the solution.
   await page.getByRole('button', { name: 'Mute music' }).click();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   for (let slot = 0; slot < 4; slot++) {
     await page.locator('.year-chip').nth(slot).click();
     await page.locator('.event').nth(slot).click();
   }
   await page.getByRole('button', { name: 'Lock it in!' }).click();
-  await expect(page.locator('.verdict')).toContainText('/ 4 matched');
+  await expect(page.locator('.verdict')).toContainText('/ 4');
   await expect
     .poll(() => events.filter((x) => x.type === 'sawtooth').length)
     .toBe(3);

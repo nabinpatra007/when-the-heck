@@ -8,6 +8,8 @@ import type {
   Snapshot,
   Notices,
 } from '../../shared/game';
+import { PlayerMenu } from './PlayerMenu';
+import { topics, topicNames, type Topic } from '../../shared/topics';
 import { Landing, Sketch, packNames, type Mode } from './Landing';
 import { Board, Scoreboard, Reveal, Verdict, tutorialCards } from './Board';
 import { play, unlock, setAudioEnabled, setMusic } from './sound';
@@ -37,6 +39,9 @@ const notices: Notices[] = [
   'match_ended',
   'player_disconnected',
 ];
+function bestKey(pack: Pack, topic: Topic) {
+  return 'solo-best-' + pack + (topic === 'random' ? '' : '-' + topic);
+}
 function App() {
   const [s, state] = useState<Snapshot | null>(null),
     [mode, choose] = useState<Mode | null>(invite ? 'buddy' : null),
@@ -47,6 +52,9 @@ function App() {
     [name, setName] = useState(localStorage.getItem('nickname') ?? ''),
     [pack, setPack] = useState<Pack>(
       localStorage.getItem('pack') === 'india' ? 'india' : 'world',
+    ),
+    [topic, setTopic] = useState<Topic>(
+      () => topics.find((t) => t === localStorage.getItem('topic')) ?? 'random',
     ),
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
@@ -63,7 +71,7 @@ function App() {
   useEffect(() => {
     function update(v: Snapshot) {
       if (v.solo && v.phase === 'final') {
-        const key = 'solo-best-' + v.pack;
+        const key = bestKey(v.pack, v.topic);
         const previous = Number(localStorage.getItem(key)) || 0;
         localStorage.setItem(
           key,
@@ -183,10 +191,11 @@ function App() {
         name: name.trim() || 'Player',
         solo: true,
         pack,
+        topic,
       });
-    else if (mode === 'quick') socket.emit('find_match', { name, pack });
+    else if (mode === 'quick') socket.emit('find_match', { name, pack, topic });
     else if (join) socket.emit('join_room', { name, code });
-    else socket.emit('create_room', { name, pack });
+    else socket.emit('create_room', { name, pack, topic });
   }
   async function copy(value: string) {
     try {
@@ -200,17 +209,20 @@ function App() {
     rival = s?.players.find((p) => p.id !== s.you),
     winner = s?.players.find((p) => p.id === s.winner);
   const best =
-    Number(localStorage.getItem('solo-best-' + (s?.pack ?? pack))) || 0;
+    Number(localStorage.getItem(bestKey(s?.pack ?? pack, s?.topic ?? topic))) ||
+    0;
   const result =
     s?.phase === 'results'
       ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
       : undefined;
-  const verdict =
+  const matched =
     s?.phase === 'playing'
-      ? s.ownCorrect
+      ? s.ownMatched
       : result && result.time !== null
-        ? result.correct
+        ? result.order.filter((id, i) => id === s?.history.at(-1)?.cards[i]?.id)
+            .length
         : null;
+  const demoMatches = demo?.filter((id, i) => id === 'dbca'[i]).length;
   useEffect(() => {
     setAudioEnabled(sound);
   }, [sound]);
@@ -230,7 +242,12 @@ function App() {
     }
     return () => setMusic(null);
   }, [intro, musicStart, musicEnd, musicEnabled]);
-  const answerCue = demo ? demo.join('') === 'dbca' : verdict;
+  const answerCue =
+    demoMatches !== undefined
+      ? demoMatches === 4
+      : matched == null
+        ? null
+        : matched === 4;
   const cueKey =
     typeof answerCue === 'boolean'
       ? demo
@@ -257,7 +274,7 @@ function App() {
             <span>WHEN THE HECK?!</span>
           </div>
           <div className="navRight">
-            {!s && (
+            {!s && !mode && !tutorial && (
               <button
                 className="how"
                 onClick={() => {
@@ -268,32 +285,35 @@ function App() {
                 <b>?</b> How to play
               </button>
             )}
-            <button
-              className="sound"
-              aria-label={sound ? 'Mute sound' : 'Unmute sound'}
-              title={sound ? 'Mute sound' : 'Unmute sound'}
-              onClick={() => {
+            <PlayerMenu
+              name={name}
+              saveName={(value) => {
+                setName(value);
+                localStorage.setItem('nickname', value);
+              }}
+              best={best}
+              category={
+                packNames[s?.pack ?? pack] +
+                ' · ' +
+                topicNames[s?.topic ?? topic]
+              }
+              sound={sound}
+              music={musicEnabled}
+              toggleSound={() => {
                 unlock();
                 setAudioEnabled(!sound);
                 mute(!sound);
                 localStorage.setItem('sound', sound ? 'off' : 'on');
                 play('tap', !sound);
               }}
-            >
-              <svg
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-              >
-                <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor" />
-                {sound ? (
-                  <path d="M16 8q4 4 0 8m3-11q7 7 0 14" />
-                ) : (
-                  <path d="m16 9 6 6m0-6-6 6" />
-                )}
-              </svg>
-            </button>
+              toggleMusic={() => {
+                unlock();
+                toggleMusic(!musicEnabled);
+                localStorage.setItem('music', musicEnabled ? 'off' : 'on');
+              }}
+              leaveLabel={s ? (s.solo ? 'Leave run' : 'Leave room') : undefined}
+              leave={home}
+            />
           </div>
         </div>
       </header>
@@ -302,6 +322,11 @@ function App() {
           <>
             <Landing
               pack={pack}
+              topic={topic}
+              setTopic={(value) => {
+                setTopic(value);
+                localStorage.setItem('topic', value);
+              }}
               setPack={(value) => {
                 setPack(value);
                 localStorage.setItem('pack', value);
@@ -326,11 +351,8 @@ function App() {
                   : s.phase === 'final'
                     ? 'Championship results'
                     : 'ROUND ' + s.round + ' / 5'}{' '}
-                · {packNames[s.pack]}
+                · {packNames[s.pack]} · {topicNames[s.topic]}
               </span>
-              <button onClick={home}>
-                {s.solo ? 'Leave run' : 'Leave room'} ↗
-              </button>
             </div>
             {!online && (
               <p role="status">
@@ -392,13 +414,7 @@ function App() {
                     ★ DOUBLE TROUBLE! · 2× POINTS ★
                   </div>
                 )}
-                {typeof verdict === 'boolean' && (
-                  <Verdict
-                    key={s.round}
-                    correct={verdict}
-                    matched={s.solo ? result?.points : undefined}
-                  />
-                )}
+                {matched != null && <Verdict key={s.round} matched={matched} />}
                 {s.phase === 'countdown' && (
                   <div className="count">
                     <span>Get ready, contestants!</span>
@@ -408,6 +424,33 @@ function App() {
                 )}
                 {s.phase === 'playing' && (
                   <>
+                    {!me?.locked && (
+                      <svg
+                        className={
+                          'round-bezel' + (remaining <= 10 ? ' urgent' : '')
+                        }
+                        aria-hidden="true"
+                      >
+                        <rect
+                          x="0"
+                          y="0"
+                          width="100%"
+                          height="100%"
+                          rx="10"
+                          pathLength="100"
+                          strokeDasharray="100"
+                          strokeDashoffset={
+                            100 *
+                            (1 -
+                              Math.min(
+                                1,
+                                remaining /
+                                  Math.ceil((s.deadline - s.start) / 1000),
+                              ))
+                          }
+                        />
+                      </svg>
+                    )}
                     <div className="clockline">
                       <div
                         className={
@@ -420,48 +463,8 @@ function App() {
                         aria-valuenow={remaining}
                         aria-valuetext={remaining + ' seconds'}
                       >
-                        <svg viewBox="0 0 88 40" aria-hidden="true">
-                          <rect
-                            x="3"
-                            y="3"
-                            width="82"
-                            height="34"
-                            rx="9"
-                            pathLength="100"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="6"
-                            strokeDasharray="100"
-                            strokeDashoffset={
-                              100 *
-                              (1 -
-                                Math.min(
-                                  1,
-                                  remaining /
-                                    Math.ceil((s.deadline - s.start) / 1000),
-                                ))
-                            }
-                          />
-                        </svg>
                         <b>{remaining}s</b>
                       </div>
-                      <button
-                        className="music-toggle"
-                        disabled={!sound}
-                        aria-label={
-                          musicEnabled && sound ? 'Mute music' : 'Unmute music'
-                        }
-                        aria-pressed={sound && musicEnabled}
-                        onClick={() => {
-                          toggleMusic(!musicEnabled);
-                          localStorage.setItem(
-                            'music',
-                            musicEnabled ? 'off' : 'on',
-                          );
-                        }}
-                      >
-                        ♫ Music {sound && musicEnabled ? 'on' : 'off'}
-                      </button>
                     </div>
                     <Board
                       key={s.round}
@@ -577,6 +580,8 @@ function App() {
                               ? 'When the Heck?! · ' +
                                   packNames[s.pack] +
                                   ' · ' +
+                                  topicNames[s.topic] +
+                                  ' · ' +
                                   me?.score +
                                   '/20 correct guesses'
                               : 'When the Heck?! ' +
@@ -636,7 +641,7 @@ function App() {
             </p>
             {demo ? (
               <>
-                <Verdict correct={demo.join('') === 'dbca'} />
+                <Verdict matched={demoMatches!} />
                 <ol className="timeline">
                   {[
                     '1818 · Frankenstein is first published',
@@ -670,7 +675,7 @@ function App() {
               <h2>{labels[mode]}</h2>
               {!(mode === 'buddy' && join) && (
                 <p>
-                  {packNames[pack]}
+                  {packNames[pack]} · {topicNames[topic]}
                   {mode === 'solo' ? ' · Personal best: ' + best + '/20' : ''}
                 </p>
               )}
