@@ -371,6 +371,7 @@ export function attachGame(
         }))
       : draw(r.pool, r.used, r.round, recent);
     r.cards = chosen;
+    if (process.env.NODE_ENV!=='test') console.info('round_dealt',{pack:r.pack,topic:r.topic,round:r.round,span:Math.max(...chosen.map(c=>c.year))-Math.min(...chosen.map(c=>c.year))});
     for (const key of keys) {
       const previous = recentlyDealt.get(key) ?? [];
       recentlyDealt.delete(key);

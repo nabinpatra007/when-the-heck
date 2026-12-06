@@ -22,31 +22,38 @@ export function draw(
   const fresh = available.filter((e) => !recent.has(e.id));
   const candidates =
     new Set(fresh.map((e) => e.year)).size >= 4 ? fresh : available;
-  let best: EventRecord[] = [],
-    cost = Infinity;
-  for (let i = 0; i < 100; i++) {
-    const hand: EventRecord[] = [];
-    for (const e of shuffle(candidates,below)) {
-      if (!hand.some((x) => x.year === e.year)) hand.push(e);
-      if (hand.length === 4) break;
-    }
-    if (hand.length !== 4) throw Error('Not enough distinct verified years');
-    const years = hand.map((x) => x.year),
-      span = Math.max(...years) - Math.min(...years);
-    const penalty =
-      hand.filter((c) => recent.has(c.id)).length * 100 +
-      Math.abs(Math.log((span + 1) / [300, 140, 70, 35, 12][round - 1])) +
-      hand.filter((e) => round <= 2 && e.difficulty === 'hard').length * 0.8 +
-      (4 - new Set(hand.map((x) => x.category)).size) * 0.1;
-    if (penalty < cost) {
-      best = hand;
-      cost = penalty;
-    }
+  const groups = new Map<number,EventRecord[]>();
+  for (const card of candidates) {
+    const group = groups.get(card.year);
+    if (group) group.push(card); else groups.set(card.year,[card]);
   }
-  best.forEach((e) => used.add(e.id));
-  let ordered = shuffle(best,below);
-  while (ordered.every((e, i) => i === 0 || ordered[i - 1].year < e.year))
-    ordered = shuffle(best,below);
+  const years = [...groups.keys()].sort((a,b)=>a-b);
+  if (years.length < 4) throw Error('Not enough distinct verified years');
+  const target = Math.max(3, (years.at(-1)! - years[0]) * [0.6,0.35,0.18,0.08,0.03][round-1]);
+  let best: EventRecord[] = [], cost = Infinity;
+  for (let attempt = 0; attempt < 32; attempt++) {
+    const start = below(years.length - 3);
+    let end = start+3;
+    while(end+1 < years.length && years[end+1]-years[start]<=target) end++;
+    if (attempt % 3 === 0) end=years.length-1;
+    const indices=[start];
+    for (let i=1;i<4;i++) {
+      const next=indices[i-1]+1;
+      indices.push(next+below(end-next-(3-i)+1));
+    }
+    const hand=indices.map(i=>{
+      const group=groups.get(years[i])!;
+      return group[below(group.length)];
+    });
+    const span=hand[3].year-hand[0].year;
+    const penalty=hand.filter(c=>recent.has(c.id)).length*100+
+      Math.abs(Math.log((span+1)/(target+1)))+
+      hand.filter(e=>round<=2 && e.difficulty==='hard').length*0.35;
+    if(penalty<cost){best=hand;cost=penalty;}
+  }
+  best.forEach(e=>used.add(e.id));
+  const ordered=shuffle(best,below);
+  if(ordered.every((e,i)=>!i || ordered[i-1].year<e.year)) [ordered[0],ordered[1]]=[ordered[1],ordered[0]];
   return ordered.map((e) => ({ ...e, bankId: e.id, id: randomUUID() }));
 }
 export type Entry = { ids: string[]; time: number };
