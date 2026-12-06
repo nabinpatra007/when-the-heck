@@ -1231,7 +1231,7 @@ select:focus-visible {
 }
 [data-theme='dark']
   :is(
-    button,
+    button:not(.event),
     input,
     select,
     .poster,
@@ -1284,7 +1284,7 @@ select:focus-visible {
 [data-theme='dark'] .event {
   background: #423b31;
   border-color: #a99b83;
-  color: #fcf3da;
+  color: var(--paper);
 }
 [data-theme='dark'] .event kbd {
   color: var(--ink);

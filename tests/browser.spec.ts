@@ -126,7 +126,7 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
     page.getByRole('button', { name: 'Unmute sound' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Close menu' }).click();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: 'dark' });
   await page.getByRole('button', { name: /How to play/ }).click();
   for (const [slot, i] of [3, 1, 2, 0].entries()) {
     await page.locator('.year-chip').nth(slot).click();
@@ -145,6 +145,14 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await expect(page.locator('button.how')).toHaveCount(0);
   await page.getByRole('button', { name: /Start solo run/ }).click();
   await expect(page.locator('.event')).toHaveCount(4);
+  const card = page.locator('.event').first();
+  const statement = card.locator('strong');
+  await expect(statement).toHaveCSS('color', 'rgb(252, 243, 218)');
+  await page.locator('.year-chip').first().click();
+  await card.click();
+  await expect(card).toHaveClass(/selected/);
+  await expect(statement).toHaveCSS('color', 'rgb(252, 243, 218)');
+  await expect(card.locator('.year-slot')).toHaveCSS('color', 'rgb(36, 33, 29)');
   await expect(page.locator('button.how')).toHaveCount(0);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: /Leave run/ })).toBeVisible();
