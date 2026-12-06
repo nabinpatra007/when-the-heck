@@ -1,3 +1,4 @@
+import {rating} from '../../shared/ratings';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, type Socket } from 'socket.io-client';
@@ -223,6 +224,16 @@ function App() {
         (b) => b.pack === currentPack && b.topic === currentTopic,
       )?.score ?? 0)
     : null;
+  const guestKey=s?'guest-comparison-'+s.pack+'-'+s.topic:'';
+  const [guestBaseline,setGuestBaseline]=useState(0);
+  useEffect(()=>{
+    if(!s?.solo || !s.resultId || !profile.status || account)return;
+    const key=guestKey, previous=Number(localStorage.getItem(key))||0;
+    const last=localStorage.getItem(key+'-run');
+    if(last===s.resultId){setGuestBaseline(Number(localStorage.getItem(key+'-before'))||0);return;}
+    setGuestBaseline(previous);localStorage.setItem(key+'-before',String(previous));localStorage.setItem(key+'-run',s.resultId);localStorage.setItem(key,String(Math.max(previous,s.players[0].score)));
+  },[s?.resultId,profile.status,guestKey,account]);
+  const baseline=account?s?.previousBest??0:guestBaseline;
   const result =
     s?.phase === 'results'
       ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
@@ -514,7 +525,7 @@ function App() {
                     </div>
                     <h1>
                       {s.solo
-                        ? 'Run complete!'
+                        ? rating(me?.score??0)
                         : winner
                           ? 'History legend!'
                           : 'Great minds think alike!'}
@@ -528,6 +539,7 @@ function App() {
                             (s.forfeit ? ' by forfeit!' : '!')
                           : 'It’s a draw!'}
                     </h2>
+                    {s.solo && <p className="best-comparison">{(me?.score??0)>baseline?'New personal best!':(me?.score??0)===baseline?'Personal best matched':(baseline-(me?.score??0))+' points off your best'}{!account?' on this device':''}</p>}
                     <table>
                       <thead>
                         <tr>
@@ -550,7 +562,7 @@ function App() {
                             ))}
                           </tr>
                         ))}
-                        {['Correct rounds', 'Avg. correct time'].map(
+                        {!s.solo && ['Correct rounds', 'Avg. correct time'].map(
                           (label, i) => (
                             <tr key={label}>
                               <th>{label}</th>

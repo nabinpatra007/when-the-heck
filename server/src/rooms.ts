@@ -47,6 +47,7 @@ type Room = {
   winner: string | null;
   forfeit: boolean;
   created: number;
+  previousBest:number;
   runId: string;
 };
 export function attachGame(
@@ -153,6 +154,7 @@ export function attachGame(
             r.phase === 'playing'
               ? r.cards.map((card) => card.year).sort((a, b) => a - b)
               : [],
+          ...(r.solo && r.phase==='final'?{previousBest:r.previousBest,resultId:r.runId}:{}),
           canSave: !r.quick && !r.solo && r.phase==='final' && !r.forfeit && !p.account,
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect: matched === null ? null : matched === 4,
@@ -258,6 +260,7 @@ export function attachGame(
         r.players[0].account =
           accounts?.owner(r.players[0].socket?.request.headers.cookie) ?? null;
       else verifyDuel(r);
+      r.previousBest=r.solo && r.players[0].account && accounts ? accounts.progress(r.players[0].account).bests.find(b=>b.pack===r.pack && b.topic===r.topic)?.score??0 : 0;
     }
     r.round++;
     r.entries.clear();
@@ -324,7 +327,7 @@ export function attachGame(
       winner: null,
       forfeit: false,
       created: Date.now(),
-      runId: '',
+      previousBest:0, runId: '',
     };
     rooms.set(code, r);
     return r;
