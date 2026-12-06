@@ -121,3 +121,4 @@ To scale beyond one server, centralize authoritative room state, queue pairing, 
 Daily Challenge deals one shared five-round set each UTC day, alternating regions. A signed-in attempt is consumed at game start. Guests can practice. Daily scores range from zero to twenty.
 
 A perfect solo round also shows a speed rating from 0 to 100, the percentage of the server's play window remaining at lock-in. The maximum solo score is still 20.
+Optional solo Second Chance allows one re-lock before the original deadline. A re-lock costs one point, with a zero-point floor. Keeping the first answer costs nothing.

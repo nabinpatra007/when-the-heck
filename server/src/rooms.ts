@@ -52,6 +52,8 @@ type Room = {
   timer?: NodeJS.Timeout;
   solo: boolean;
   quick: boolean;
+  secondChance?: boolean;
+  retried?: boolean;
   ghost?: Ghost;
   ghostTimer?: NodeJS.Timeout;
   traces: Map<string, Trace[]>;
@@ -190,6 +192,7 @@ export function attachGame(
             r.phase === 'final' &&
             !r.forfeit &&
             !p.account,
+          retryAvailable: r.phase === 'playing' && r.secondChance && !!ownEntry && matched !== 4 && !r.retried,
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect: matched === null ? null : matched === 4,
           ownMatched: matched,
@@ -266,6 +269,7 @@ export function attachGame(
       r.traces.set(result.id, trace);
     }
     results.forEach((v) => {
+      if (r.retried) v.points=Math.max(0,v.points-1);
       r.players.find((p) => p.id === v.id)!.score += v.points;
     });
     const fact = r.cards[randomInt(4)];
@@ -324,13 +328,15 @@ export function attachGame(
     if (
       r.phase !== 'playing' ||
       now >= r.deadline ||
-      r.entries.has(p.id) ||
+      (r.entries.has(p.id) && (!r.secondChance || r.retried)) ||
       ids.some((id) => !r.cards.some((c) => c.id === id))
     )
       throw Error('That answer can no longer be accepted.');
+    r.retried = r.entries.has(p.id);
     r.entries.set(p.id, { ids, time: now - r.start });
     send(r, 'submission_accepted');
     if (!r.solo) send(r, 'opponent_submitted');
+    if (r.secondChance && !r.retried && matchedYears(ids,r.cards) < 4) return;
     if (r.entries.size === r.players.length) finishRound(r);
   }
   function countdown(r: Room) {
@@ -350,6 +356,7 @@ export function attachGame(
           : 0;
     }
     r.round++;
+    r.retried=false;
     r.entries.clear();
     const keys = r.players.map((p) =>
       p.account ? 'user:' + p.account : 'device:' + p.key,
@@ -555,14 +562,16 @@ export function attachGame(
       if (r.quick || p.account) verifySeat(p, s);
       return { r, p };
     }
-    action('create_room', ({ name, pack, topic, solo, daily }) => {
+    action('create_room', ({ name, pack, topic, solo, daily,secondChance }) => {
       idle();
+      if(secondChance && (!solo || daily))throw Error('Second chance is available in solo only.');
       const day=challengeDay();
       if(daily && !solo)throw Error('Daily Challenge is single player.');
       const owner=accounts?.owner(s.request.headers.cookie);
       const hands=daily?dailyDeal(day,topicPool(bank,dailyPack(day),'random'),accounts):null;
       if(daily && owner && !accounts!.db.prepare('INSERT OR IGNORE INTO daily_attempts VALUES(?,?)').run(day,owner).changes)throw Error('You already started today’s challenge. Try again after midnight UTC.');
       const r = room(daily?dailyPack(day):pack, daily?'random':topic, solo);
+      r.secondChance=secondChance;
       if(hands)r.daily={day,hands};
       join(r, player(name, key, s));
       if (solo) countdown(r);
@@ -675,6 +684,11 @@ export function attachGame(
       recordResult(r, p);
       send(r);
       s.emit('result_saved');
+    });
+    action('keep_answer', ({round}) => {
+      const {p,r}=membership();
+      if(!r.secondChance || r.phase!=='playing' || round!==r.round || !r.entries.has(p.id))throw Error('No answer to keep.');
+      finishRound(r);
     });
     action('submit_answer', ({ ids, round }) => {
       const { p, r } = membership();

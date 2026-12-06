@@ -50,7 +50,7 @@ export function Board({
   // Each slot holds the event assigned to that year. A complete row is already
   // in the canonical year order used by the server for scoring and reconnects.
   const empty = () => years.map(() => '');
-  const [history, setHistory] = useState<string[][]>(() => [empty()]);
+  const [history, setHistory] = useState<string[][]>(() => [initial.length===years.length ? [...initial] : empty()]);
   const slots = locked ? initial : history[history.length - 1];
   const [selected, select] = useState<number | null>(null);
   const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
@@ -305,7 +305,7 @@ export function Reveal({ s }: { s: Snapshot }) {
             <b>{s.players.find((p) => p.id === r.id)?.name}</b>
             <span>
               {s.solo && r.time !== null
-                ? 'Years matched: ' + r.points + '/4'
+                ? 'Years matched: ' + r.order.filter((id,i)=>id===h.cards[i].id).length + '/4'
                 : r.correct
                   ? '✓ Correct'
                   : r.time === null

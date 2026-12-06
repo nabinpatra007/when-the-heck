@@ -342,3 +342,22 @@ it('falls back to a private server-driven practice rival without granting duel w
     else process.env.GHOST_MAX_WAIT_MS = oldMax;
   }
 }, 12000);
+it('permits one paid re-lock before the original deadline',async()=>{
+  const s=await client(null);const start=next(s,'round_started');
+  s.emit('create_room',{name:'T',solo:true,secondChance:true});
+  const r=await start;const ids=r.cards.map(c=>c.id);
+  const first=next(s,'submission_accepted');
+  s.emit('submit_answer',{round:1,ids});expect((await first).retryAvailable).toBe(true);
+  const correct=r.cards.slice().sort((a,b)=>bank.find((v:{title:string})=>v.title===a.title).year-bank.find((v:{title:string})=>v.title===b.title).year).map(c=>c.id);
+  const done=next(s,'round_ended');s.emit('submit_answer',{round:1,ids:correct});
+  expect((await done).history[0].results[0].points).toBe(3);
+  const error=next(s,'game_error');s.emit('submit_answer',{round:1,ids});await error;
+});
+it('deals matching daily statements and blocks a second account attempt',async()=>{
+  const a=await client(0), b=await client(null), again=await client(0);
+  const rounds=Promise.all([next(a,'round_started'),next(b,'round_started')]);
+  for(const s of [a,b])s.emit('create_room',{name:'Daily',solo:true,daily:true});
+  const [x,y]=await rounds;expect(x.cards.map(c=>c.title)).toEqual(y.cards.map(c=>c.title));expect(x.years).toEqual(y.years);
+  const denied=next(again,'game_error');again.emit('create_room',{name:'Again',solo:true,daily:true});
+  expect((await denied).message).toMatch(/already started/);
+});

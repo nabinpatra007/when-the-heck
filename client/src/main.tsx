@@ -57,6 +57,8 @@ function App() {
     [topic, setTopic] = useState<Topic>(
       () => topics.find((t) => t === localStorage.getItem('topic')) ?? 'random',
     ),
+    [secondChance,setSecondChance]=useState(false),
+    [editRound,setEditRound]=useState(''),
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
     [musicEnabled, toggleMusic] = useState(
@@ -73,6 +75,7 @@ function App() {
     modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     function update(v: Snapshot) {
+      if (!v.retryAvailable) setEditRound('');
       active.current = true;
       state(v);
       pending(false);
@@ -202,7 +205,7 @@ function App() {
     if (mode === 'solo' || mode==='daily')
       socket.emit('create_room', {
         name: name.trim() || 'Player',
-        solo: true,daily:mode==='daily',
+        solo: true,secondChance:mode==='solo' && secondChance,daily:mode==='daily',
         pack,
         topic,
       });
@@ -506,12 +509,16 @@ function App() {
                         <b>{remaining}s</b>
                       </div>
                     </div>
+                    {s.retryAvailable && editRound !== s.code+s.round && <div className="controls">
+                      <button onClick={()=>socket.emit('keep_answer',{round:s.round})}>Keep score</button>
+                      <button onClick={()=>setEditRound(s.code+s.round)}>Try again (−1 point)</button>
+                    </div>}
                     <Board
-                      key={s.round}
+                      key={s.round + '-' + editRound}
                       cards={s.cards}
                       years={s.years}
                       initial={s.ownOrder}
-                      locked={!!me?.locked}
+                      locked={!!me?.locked && !(s.retryAvailable && editRound === s.code+s.round)}
                       disabled={!online || remaining === 0 || busy}
                       sound={sound}
                       submit={(ids) => {
@@ -772,6 +779,7 @@ function App() {
                 </>
               ) : (
                 <form onSubmit={start}>
+                  {mode==='solo' && <label><input type="checkbox" checked={secondChance} onChange={e=>setSecondChance(e.target.checked)} /> Second chance · retry once for one fewer point</label>}
                   {mode === 'buddy' && (
                     <div className="tabs">
                       {['Create room', 'Join room'].map((v, i) => (
