@@ -81,6 +81,8 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 
 The web catalog includes **513 verified events**, including **196 tied to India**, spanning **1066–2024** and all 16 categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
 
+Try the proposed four-card rounds with the answers hidden, then review each dated source. [Question collection](server/data/question-review/README.md) · [Round-writing skill](.agents/skills/write-trivia-rounds/SKILL.md)
+
 ## Run the checks
 
 ```sh

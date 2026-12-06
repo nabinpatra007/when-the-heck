@@ -2,6 +2,10 @@
 
 The web catalog has 513 verified cards, spanning 1066–2024 across 16 categories. Of these, 196 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
 
+## Review a proposed round
+
+Try the four clues with the answer key closed. The collection covers both regions and all five player-facing topics. [Question collection](question-review/README.md) · [Round-writing skill](../../.agents/skills/write-trivia-rounds/SKILL.md)
+
 ## Add a card
 
 1. Open `server/data/events.json`. Copy an existing entry and give it a fresh stable ID. Do not encode its year in the ID or title.
