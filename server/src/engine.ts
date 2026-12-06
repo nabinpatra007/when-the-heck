@@ -1,9 +1,9 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import type { EventRecord, Result, RoundResult } from '../../shared/game';
-export function shuffle<T>(items: T[]): T[] {
+export function shuffle<T>(items: T[],below:(n:number)=>number=randomInt): T[] {
   const out = [...items];
   for (let i = out.length - 1; i > 0; i--) {
-    const j = randomInt(i + 1);
+    const j = below(i + 1);
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
@@ -14,6 +14,7 @@ export function draw(
   used: Set<string>,
   round: number,
   recent: ReadonlySet<string> = new Set(),
+  below:(n:number)=>number=randomInt,
 ) {
   const available = pool.filter(
     (e) => e.verificationStatus === 'verified' && !used.has(e.id),
@@ -25,7 +26,7 @@ export function draw(
     cost = Infinity;
   for (let i = 0; i < 100; i++) {
     const hand: EventRecord[] = [];
-    for (const e of shuffle(candidates)) {
+    for (const e of shuffle(candidates,below)) {
       if (!hand.some((x) => x.year === e.year)) hand.push(e);
       if (hand.length === 4) break;
     }
@@ -43,9 +44,9 @@ export function draw(
     }
   }
   best.forEach((e) => used.add(e.id));
-  let ordered = shuffle(best);
+  let ordered = shuffle(best,below);
   while (ordered.every((e, i) => i === 0 || ordered[i - 1].year < e.year))
-    ordered = shuffle(best);
+    ordered = shuffle(best,below);
   return ordered.map((e) => ({ ...e, bankId: e.id, id: randomUUID() }));
 }
 export type Entry = { ids: string[]; time: number };

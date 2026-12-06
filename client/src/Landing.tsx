@@ -6,8 +6,8 @@ export const packNames: Record<Pack, string> = {
   world: 'Rest of the World',
 };
 
-export type Mode = 'buddy' | 'quick' | 'solo';
-const drawing: Record<Mode, ReactNode> = {
+export type Mode = 'buddy' | 'quick' | 'solo' | 'daily';
+const drawing: Record<Exclude<Mode,'daily'>, ReactNode> = {
   buddy: (
     <>
       <path d="M14 29c4-6 12-6 17-2l8 8-5 6-7-5-8 7-12-9z" fill="#f6ddb2" />
@@ -46,7 +46,7 @@ export function Sketch({ mode }: { mode: Mode }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       >
-        {drawing[mode]}
+        {drawing[mode==='daily'?'solo':mode]}
       </g>
     </svg>
   );
@@ -131,6 +131,9 @@ export function Landing({
         <div className="modeGrid">
           {(
             [
+              [
+                'daily','Daily Challenge','The same five rounds for everyone today.','Play today',
+              ],
               [
                 'buddy',
                 'Beat Your Buddy',

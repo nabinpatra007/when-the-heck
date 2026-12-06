@@ -19,7 +19,7 @@ const topic = z.enum(topics).default('random');
 export type Pack = z.output<typeof pack>;
 export const schemas = {
   create_room: z
-    .object({ name, pack, topic, solo: z.boolean().default(false) })
+    .object({ name, pack, topic, daily:z.boolean().default(false), solo: z.boolean().default(false) })
     .strict(),
   join_room: z.object({ name, code }).strict(),
   find_match: z.object({ name, pack, topic }).strict(),
@@ -95,6 +95,7 @@ export type Snapshot = {
   years: number[]; // Candidate years in ascending order, independent of the shuffled cards.
   previousBest?: number;
   resultId?: string;
+  dailyNumber?:number;
   practiceRival?: boolean;
   canSave?: boolean;
   ownOrder: string[];

@@ -1,3 +1,4 @@
+import {challengeDay,dailyPack,dailyDeal} from './daily';
 import { allowsOrigin, secureCookies } from './origins';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
@@ -60,6 +61,7 @@ type Room = {
   winner: string | null;
   forfeit: boolean;
   created: number;
+  daily?:{day:number;hands:ReturnType<typeof draw>[]};
   previousBest: number;
   runId: string;
 };
@@ -177,6 +179,7 @@ export function attachGame(
           ...(r.solo && r.phase === 'final'
             ? { previousBest: r.previousBest, resultId: r.runId }
             : {}),
+          dailyNumber:r.daily?.day,
           practiceRival:
             r.phase === 'final' &&
             !!r.ghost &&
@@ -218,7 +221,7 @@ export function attachGame(
               )
             : points,
           !r.ghost && winner === p.id,
-          r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
+          r.daily?'daily':r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
         );
       } catch {
         if (retry) setTimeout(() => save(false), 1000).unref();
@@ -351,7 +354,7 @@ export function attachGame(
     );
     const recent = new Set(keys.flatMap((k) => recentlyDealt.get(k) ?? []));
     const replay = r.ghost?.replay?.[r.round - 1];
-    const chosen = replay
+    const chosen = r.daily ? r.daily.hands[r.round-1].map(c=>({...c,id:randomUUID()})) : replay
       ? replay.cards.map((id) => ({
           ...r.pool.find((c) => c.id === id)!,
           bankId: id,
@@ -550,9 +553,15 @@ export function attachGame(
       if (r.quick || p.account) verifySeat(p, s);
       return { r, p };
     }
-    action('create_room', ({ name, pack, topic, solo }) => {
+    action('create_room', ({ name, pack, topic, solo, daily }) => {
       idle();
-      const r = room(pack, topic, solo);
+      const day=challengeDay();
+      if(daily && !solo)throw Error('Daily Challenge is single player.');
+      const owner=accounts?.owner(s.request.headers.cookie);
+      const hands=daily?dailyDeal(day,topicPool(bank,dailyPack(day),'random'),accounts):null;
+      if(daily && owner && !accounts!.db.prepare('INSERT OR IGNORE INTO daily_attempts VALUES(?,?)').run(day,owner).changes)throw Error('You already started today’s challenge. Try again after midnight UTC.');
+      const r = room(daily?dailyPack(day):pack, daily?'random':topic, solo);
+      if(hands)r.daily={day,hands};
       join(r, player(name, key, s));
       if (solo) countdown(r);
     });
@@ -674,6 +683,7 @@ export function attachGame(
       const { p, r } = membership();
       if (r.phase !== 'final' || r.players.some((x) => !x.online))
         throw Error('Both players must be here for a rematch.');
+      if(r.daily)throw Error('The next challenge starts at midnight UTC.');
       verifyDuel(r);
       if (r.ghost && accounts && p.account) {
         r.players[1].ready = true;

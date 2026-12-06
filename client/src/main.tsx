@@ -24,6 +24,7 @@ const socket: Socket<ServerEvents, Commands> = io({ autoConnect: false });
 const invite =
   new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
 const labels = {
+  daily:'Daily Challenge',
   buddy: 'Beat Your Buddy',
   quick: 'Quick Clash',
   solo: 'Single Player',
@@ -197,10 +198,10 @@ function App() {
     notify('');
     localStorage.setItem('nickname', name.trim());
     pending(true);
-    if (mode === 'solo')
+    if (mode === 'solo' || mode==='daily')
       socket.emit('create_room', {
         name: name.trim() || 'Player',
-        solo: true,
+        solo: true,daily:mode==='daily',
         pack,
         topic,
       });
@@ -380,7 +381,7 @@ function App() {
           <section
             className={'game ' + (s.round === 5 && !s.solo ? 'bonus' : '')}
           >
-            <div className="gameTop">
+            <div className="gameTop">{s.dailyNumber && <strong>When the Heck #{s.dailyNumber}</strong>}
               <span>
                 {s.phase === 'lobby'
                   ? 'Private green room'
@@ -669,7 +670,7 @@ function App() {
                       <button
                         className="primary"
                         disabled={
-                          me?.ready || (!s.solo && !rival?.online) || !online
+                          !!s.dailyNumber || me?.ready || (!s.solo && !rival?.online) || !online
                         }
                         onClick={() => socket.emit('request_rematch', {})}
                       >
@@ -743,7 +744,8 @@ function App() {
             <>
               <Sketch mode={mode} />
               <h2>{labels[mode]}</h2>
-              {!(mode === 'buddy' && join) && (
+              {mode==='daily' && <p>One account attempt per UTC day. Finish all five rounds for a score out of 20.</p>}
+              {mode!=='daily' && !(mode === 'buddy' && join) && (
                 <p>
                   {packNames[pack]} · {topicNames[topic]}
                   {mode === 'solo' && account
@@ -804,7 +806,7 @@ function App() {
                   <label>
                     Contestant nickname
                     <input
-                      required={mode !== 'solo'}
+                      required={mode !== 'solo' && mode!=='daily'}
                       maxLength={20}
                       placeholder={
                         mode === 'solo' ? 'Player (optional)' : 'Your nickname'
@@ -833,7 +835,7 @@ function App() {
                         ? 'Tuning in…'
                         : mode === 'quick'
                           ? 'Find a rival →'
-                          : mode === 'solo'
+                          : mode==='daily'?'Start daily challenge →': mode === 'solo'
                             ? 'Start solo run →'
                             : join
                               ? 'Join room →'

@@ -47,6 +47,8 @@ export class Accounts {
       PRAGMA journal_mode=WAL;
       PRAGMA busy_timeout=3000;
       PRAGMA foreign_keys=ON;
+      CREATE TABLE IF NOT EXISTS daily_deals(day INTEGER PRIMARY KEY,deal TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS daily_attempts(day INTEGER NOT NULL,user INTEGER NOT NULL REFERENCES users(id),PRIMARY KEY(day,user));
       CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
