@@ -115,6 +115,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
     );
     await expect(b.locator('.round-verdict')).toContainText('Perfect!');
     await expect(a.locator('.timeline li')).toHaveCount(4);
+    await expect(a.locator('.timeline .placement').filter({hasText:r===2?'You · × Incorrect':'You · ✓ Correct'})).toHaveCount(4);
     await expect(b.locator('.timeline li')).toHaveCount(4);
   }
   await expect(a.locator('.final')).toBeVisible({ timeout: 10000 });

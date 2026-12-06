@@ -1400,3 +1400,5 @@ select:focus-visible {
   flex-wrap: wrap;
   margin-top: 8px;
 }
+
+.timeline .placement { display: block; font-weight: 600; }
