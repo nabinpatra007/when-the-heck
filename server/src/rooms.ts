@@ -92,6 +92,22 @@ export function attachGame(
       { key: string; name: string; pack: Pack; topic: Topic; joined: number }
     >(),
     rate = new Map<string, { n: number; end: number }>();
+  function requireAccount(peer?: Peer) {
+    const owner = accounts?.owner(peer?.request.headers.cookie);
+    if (!owner) throw Error('Sign in to play a duel.');
+    return owner;
+  }
+  function verifySeat(p: Player, peer: Peer) {
+    if (requireAccount(peer) !== p.account)
+      throw Error('Sign in with the account that joined this duel.');
+  }
+  function verifyDuel(r: Room) {
+    if (!r.solo)
+      for (const p of r.players) {
+        if (!p.socket) throw Error('Both players must be connected.');
+        verifySeat(p, p.socket);
+      }
+  }
   function clean(r: Room) {
     clearTimeout(r.timer);
     for (const p of r.players) {
@@ -238,8 +254,10 @@ export function attachGame(
   function countdown(r: Room) {
     if (r.round === 0) {
       r.runId = randomUUID();
-      for (const p of r.players)
-        p.account = accounts?.owner(p.socket?.request.headers.cookie) ?? null;
+      if (r.solo)
+        r.players[0].account =
+          accounts?.owner(r.players[0].socket?.request.headers.cookie) ?? null;
+      else verifyDuel(r);
     }
     r.round++;
     r.entries.clear();
@@ -404,16 +422,19 @@ export function attachGame(
       const r = members.get(s.id),
         p = r?.players.find((p) => p.socket === s);
       if (!r || !p) throw Error('Join a room first.');
+      if (!r.solo) verifySeat(p, s);
       return { r, p };
     }
     action('create_room', ({ name, pack, topic, solo }) => {
       idle();
+      if (!solo) requireAccount(s);
       const r = room(pack, topic, solo);
       join(r, player(name, key, s));
       if (solo) countdown(r);
     });
     action('join_room', ({ code, name }) => {
       idle();
+      requireAccount(s);
       const r = rooms.get(code);
       if (!r || r.phase !== 'lobby' || r.players.length >= 2)
         throw Error('That room is full, expired or already playing.');
@@ -427,15 +448,12 @@ export function attachGame(
     });
     action('find_match', ({ name, pack, topic }) => {
       idle();
-      const account = accounts?.owner(s.request.headers.cookie);
-      const match = [...queue].find(
-        ([other, v]) =>
-          v.key !== key &&
-          v.pack === pack &&
-          v.topic === topic &&
-          (!account ||
-            accounts?.owner(other.request.headers.cookie) !== account),
-      );
+      const account = requireAccount(s);
+      const match = [...queue].find(([other, v]) => {
+        if (v.key === key || v.pack !== pack || v.topic !== topic) return false;
+        const rival = accounts?.owner(other.request.headers.cookie);
+        return !!rival && rival !== account;
+      });
       if (!match) {
         queue.set(s, { name, key, pack, topic, joined: Date.now() });
         s.emit('queued');
@@ -468,6 +486,7 @@ export function attachGame(
       const { p, r } = membership();
       if (r.phase !== 'final' || r.players.some((x) => !x.online))
         throw Error('Both players must be here for a rematch.');
+      verifyDuel(r);
       p.ready = true;
       if (r.players.every((x) => x.ready)) {
         r.history = [];
@@ -507,6 +526,12 @@ export function attachGame(
       const r = rooms.get(code),
         p = r?.players.find((p) => p.token === token);
       if (!r || !p) throw Error('Your previous seat has expired.');
+      if (!r.solo) verifySeat(p, s);
+      else if (
+        p.account &&
+        accounts?.owner(s.request.headers.cookie) !== p.account
+      )
+        throw Error('Sign in to resume this saved run.');
       if (p.socket && p.online) {
         throw Error('This seat is open in another tab.');
       }

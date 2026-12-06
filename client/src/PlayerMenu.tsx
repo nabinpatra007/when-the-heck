@@ -5,7 +5,7 @@ import { ThemeSelect } from './ThemeSelect';
 type Props = {
   name: string;
   saveName: (name: string) => void;
-  best: number;
+  best: number | null;
   category: string;
   sound: boolean;
   music: boolean;
@@ -75,15 +75,15 @@ export function PlayerMenu(props: Props) {
             <button disabled={draft.trim() === props.name}>Save</button>
           </div>
         </form>
-        <div className="menu-best">
-          <span>
-            {props.profile.status?.account
-              ? 'Personal best on this account'
-              : 'Personal best on this browser'}
-            <small>{props.category}</small>
-          </span>
-          <b>{props.best} / 20</b>
-        </div>
+        {props.best !== null && (
+          <div className="menu-best">
+            <span>
+              Personal best on this account
+              <small>{props.category}</small>
+            </span>
+            <b>{props.best} / 20</b>
+          </div>
+        )}
         <AccountPanel
           open={open}
           playing={!!props.leaveLabel}

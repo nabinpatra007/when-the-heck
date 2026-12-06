@@ -52,12 +52,14 @@ export function Sketch({ mode }: { mode: Mode }) {
   );
 }
 export function Landing({
+  signedIn,
   choose,
   pack,
   setPack,
   topic,
   setTopic,
 }: {
+  signedIn: boolean;
   choose: (m: Mode) => void;
   pack: Pack;
   setPack: (p: Pack) => void;
@@ -133,19 +135,21 @@ export function Landing({
                 'buddy',
                 'Beat Your Buddy',
                 'Invite a friend to a private showdown.',
-                'Play a friend',
+                signedIn ? 'Play a friend' : 'Sign in to invite',
               ],
               [
                 'quick',
                 'Quick Clash',
                 'Go head-to-head with a random rival.',
-                'Find a rival',
+                signedIn ? 'Find a rival' : 'Sign in to match',
               ],
               [
                 'solo',
                 'Single Player',
-                'Match the years and beat your personal best.',
-                'Play solo',
+                signedIn
+                  ? 'Match the years and beat your personal best.'
+                  : 'Play five rounds. Your score lasts for this run.',
+                signedIn ? 'Play solo' : 'Play as guest',
               ],
             ] as const
           ).map(([m, title, desc, cta]) => (

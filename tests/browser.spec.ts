@@ -1,9 +1,18 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type BrowserContext } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import type { EventRecord } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
   readFileSync('server/data/events.json', 'utf8'),
 );
+async function register(context: BrowserContext, baseURL: string) {
+  const response = await context.request.post(baseURL + '/api/account/signup', {
+    data: {
+      username: 'p_' + crypto.randomUUID().slice(0, 8),
+      password: 'test game passphrase',
+    },
+  });
+  expect(response.status()).toBe(201);
+}
 test('two independent contestants finish a full match on mobile and desktop', async ({
   browser,
   baseURL,
@@ -19,6 +28,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
   const failures: string[] = [];
   for (const p of [a, b])
     p.on('pageerror', (err) => failures.push(err.message));
+  await register(m, baseURL!);
   await a.goto(baseURL!);
   await a
     .getByRole('button', { name: 'Historical Events', exact: true })
@@ -28,6 +38,15 @@ test('two independent contestants finish a full match on mobile and desktop', as
   await a.getByRole('button', { name: 'Create room →' }).click();
   const room = await a.locator('.roomcode').innerText();
   await b.goto(baseURL + '/?room=' + room);
+  const gate = b.getByRole('dialog', { name: /Beat Your Buddy/ });
+  await gate.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await gate
+    .getByLabel('Username', { exact: true })
+    .fill('invite_' + Date.now());
+  await gate
+    .getByLabel('Password', { exact: true })
+    .fill('test game passphrase');
+  await gate.getByRole('button', { name: 'Create account' }).click();
   await b.getByLabel('Contestant nickname').fill('Sam');
   await b.getByRole('button', { name: 'Join room →' }).click();
   await a.getByRole('button', { name: /I’m ready/ }).click();
@@ -159,7 +178,8 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await expect(page.locator('button.how')).toHaveCount(0);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: /Leave run/ })).toBeVisible();
-  await expect(page.getByText('Personal best on this browser')).toBeVisible();
+  await expect(page.getByText(/Guest run · Sign in/)).toBeVisible();
+  await expect(page.locator('.menu-best')).toHaveCount(0);
   const hand = await page.locator('.event strong').allTextContents();
   await page.getByRole('button', { name: 'Unmute sound' }).click();
   await page.getByRole('button', { name: 'Unmute music' }).click();
@@ -197,6 +217,7 @@ test('two tabs in one browser profile stay in matchmaking until a different brow
   baseURL,
 }) => {
   const profile = await browser.newContext();
+  await register(profile, baseURL!);
   const a = await profile.newPage(),
     b = await profile.newPage();
   for (const [i, p] of [a, b].entries()) {
@@ -213,6 +234,7 @@ test('two tabs in one browser profile stay in matchmaking until a different brow
   await b.getByRole('button', { name: 'Cancel search' }).click();
   const guest = await browser.newContext(),
     c = await guest.newPage();
+  await register(guest, baseURL!);
   await c.goto(baseURL!);
   await c.getByRole('button', { name: /Quick Clash/ }).click();
   await c.getByLabel('Contestant nickname').fill('Guest');

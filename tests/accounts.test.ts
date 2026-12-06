@@ -91,9 +91,15 @@ it('records server-scored runs once and keeps the authenticated profile across r
           bests: [{ pack: 'india', topic: 'history', score: 20 }],
         });
       }
-      // A full duel contributes a win, while the guest needs no account.
+      // A completed duel contributes to both signed-in accounts.
       socket.emit('leave_room', {});
+      const rivalSignup = await post('signup', {
+        ...credentials,
+        username: 'RivalPlayer',
+      });
+      const rivalCookie = rivalSignup.headers.get('set-cookie')!.split(';')[0];
       const guest = io(base, {
+        extraHeaders: { Cookie: rivalCookie },
         transports: ['websocket'],
         reconnection: false,
       });
@@ -128,6 +134,8 @@ it('records server-scored runs once and keeps the authenticated profile across r
           soloRuns: 2,
           duels: 1,
           wins: 1,
+          currentStreak: 1,
+          longestStreak: 1,
         });
       } finally {
         guest.disconnect();
@@ -156,5 +164,45 @@ it('records server-scored runs once and keeps the authenticated profile across r
     await game.close();
     store.db.close();
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+it('counts distinct days, keeps yesterday active and preserves the longest streak after a gap', () => {
+  const store = new Accounts(':memory:');
+  try {
+    store.db.exec(
+      "INSERT INTO users(id,username,salt,hash) VALUES(1,'Alice','unused','unused')",
+    );
+    const today = Math.floor(Date.now() / 86400000);
+    const save = (run: string, day: number | null) =>
+      store.db
+        .prepare(
+          "INSERT INTO results(run,user,pack,topic,solo,score,won,completedDay) VALUES(?,1,'world','random',1,12,0,?)",
+        )
+        .run(run, day);
+    save('legacy', null);
+    expect(store.progress(1)).toMatchObject({
+      soloRuns: 1,
+      currentStreak: 0,
+      longestStreak: 0,
+    });
+    for (const ago of [8, 7, 6]) save('older' + ago, today - ago);
+    expect(store.progress(1)).toMatchObject({
+      currentStreak: 0,
+      longestStreak: 3,
+    });
+    save('yesterday', today - 1);
+    save('same-day', today - 1);
+    expect(store.progress(1)).toMatchObject({
+      currentStreak: 1,
+      longestStreak: 3,
+    });
+    save('today', today);
+    expect(store.progress(1)).toMatchObject({
+      currentStreak: 2,
+      longestStreak: 3,
+    });
+  } finally {
+    store.db.close();
   }
 });

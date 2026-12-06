@@ -1,4 +1,6 @@
 import { beforeEach, afterEach, it, expect } from 'vitest';
+import { createHash, randomBytes } from 'node:crypto';
+import { Accounts } from '../server/src/accounts';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
@@ -10,23 +12,48 @@ import type { Snapshot, ServerEvents, Commands } from '../shared/game';
 const bank = JSON.parse(readFileSync('server/data/events.json', 'utf8'));
 let game: ReturnType<typeof attachGame>, url: string;
 const clients: Socket<ServerEvents, Commands>[] = [];
+let accounts: Accounts;
+const cookies: string[] = [];
 beforeEach(async () => {
+  accounts = new Accounts(':memory:');
+  cookies.length = 0;
   const http = createServer();
-  game = attachGame(http, bank, {
-    count: 35,
-    play: 350,
-    reveal: 60,
-    grace: 400,
-  });
+  game = attachGame(
+    http,
+    bank,
+    {
+      count: 35,
+      play: 350,
+      reveal: 60,
+      grace: 400,
+    },
+    accounts,
+  );
   await new Promise<void>((ok) => http.listen(0, '127.0.0.1', ok));
   url = 'http://127.0.0.1:' + (http.address() as AddressInfo).port;
 });
 afterEach(async () => {
   clients.splice(0).forEach((s) => s.close());
   await game.close();
+  accounts.db.close();
 });
-async function client() {
+async function client(identity: number | null = cookies.length) {
+  if (identity !== null && !cookies[identity]) {
+    const token = randomBytes(32).toString('hex');
+    const user = accounts.db
+      .prepare('INSERT INTO users(username,salt,hash) VALUES(?,?,?)')
+      .run('tester' + identity, 'unused', 'unused');
+    accounts.db
+      .prepare('INSERT INTO sessions(key,user,expires) VALUES(?,?,?)')
+      .run(
+        createHash('sha256').update(token).digest('hex'),
+        user.lastInsertRowid,
+        Date.now() + 60000,
+      );
+    cookies[identity] = 'wth_session=' + token;
+  }
   const s: Socket<ServerEvents, Commands> = io(url, {
+    extraHeaders: identity === null ? {} : { Cookie: cookies[identity] },
     autoConnect: false,
     transports: ['websocket'],
     reconnection: false,
@@ -118,7 +145,11 @@ it('restores the same seat, enforces both ready and handles forfeit', async () =
   const off = next(b, 'player_disconnected');
   a.close();
   await off;
-  const c = await client();
+  const stranger = await client();
+  const denied = next(stranger, 'game_error');
+  stranger.emit('reconnect_player', seat);
+  expect((await denied).message).toContain('account');
+  const c = await client(0);
   const back = next(c, 'room_updated');
   c.emit('reconnect_player', seat);
   const s = await back;
@@ -196,7 +227,7 @@ it.each(
     expect(
       new Set(eligible.map((card) => card.year)).size,
     ).toBeGreaterThanOrEqual(20);
-    const a = await client();
+    const a = await client(null);
     const seen = new Set<string>();
     a.on('round_started', (s) => {
       expect(s.players).toHaveLength(1);
@@ -218,6 +249,9 @@ it.each(
     a.emit('create_room', { name: 'Player', solo: true, pack, topic });
     const s = await final;
     expect(s.players[0].score).toBe(18);
+    expect(
+      accounts.db.prepare('SELECT COUNT(*) AS n FROM results').get()?.n,
+    ).toBe(0);
     expect(seen.size).toBe(20);
     const replay = next(a, 'countdown_started');
     a.emit('request_rematch', {});
@@ -247,4 +281,21 @@ it('queues opponents by category', async () => {
   const s = await found;
   expect(s.pack).toBe('india');
   expect(s.players.map((p) => p.name)).toEqual(['Ada', 'Cam']);
+});
+
+it('requires a session to host, join or search for a duel', async () => {
+  const guest = await client(null);
+  const owner = await client();
+  const created = next(owner, 'room_created');
+  owner.emit('create_room', { name: 'Host' });
+  const seat = await created;
+  for (const attempt of [
+    () => guest.emit('create_room', { name: 'Guest' }),
+    () => guest.emit('join_room', { name: 'Guest', code: seat.code }),
+    () => guest.emit('find_match', { name: 'Guest' }),
+  ]) {
+    const denied = next(guest, 'game_error');
+    attempt();
+    expect((await denied).message).toContain('Sign in');
+  }
 });

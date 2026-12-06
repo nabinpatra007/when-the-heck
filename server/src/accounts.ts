@@ -52,6 +52,17 @@ export class Accounts {
       CREATE TABLE IF NOT EXISTS results(run TEXT NOT NULL, user INTEGER NOT NULL REFERENCES users(id), pack TEXT NOT NULL, topic TEXT NOT NULL, solo INTEGER NOT NULL, score INTEGER NOT NULL, won INTEGER NOT NULL, PRIMARY KEY(run,user));
       CREATE INDEX IF NOT EXISTS results_by_user ON results(user,solo,pack,topic);
     `);
+    // Earlier results have no completion date. Keep their scores without guessing a streak day.
+    if (
+      !this.db
+        .prepare('PRAGMA table_info(results)')
+        .all()
+        .some((column) => column.name === 'completedDay')
+    )
+      this.db.exec('ALTER TABLE results ADD COLUMN completedDay INTEGER');
+    this.db.exec(
+      'CREATE INDEX IF NOT EXISTS results_by_day ON results(user,completedDay)',
+    );
   }
   owner(cookie?: string) {
     const row = this.db
@@ -68,7 +79,24 @@ export class Accounts {
         'SELECT COUNT(*) AS played, COALESCE(SUM(solo),0) AS solo, COALESCE(SUM(won),0) AS wins FROM results WHERE user=?',
       )
       .get(id)!;
+    const days = this.db
+      .prepare(
+        'SELECT DISTINCT completedDay FROM results WHERE user=? AND completedDay IS NOT NULL ORDER BY completedDay',
+      )
+      .all(id);
+    let lastDay = -Infinity,
+      currentStreak = 0,
+      longestStreak = 0;
+    for (const row of days) {
+      const day = Number(row.completedDay);
+      currentStreak = day === lastDay + 1 ? currentStreak + 1 : 1;
+      longestStreak = Math.max(longestStreak, currentStreak);
+      lastDay = day;
+    }
+    if (lastDay < Math.floor(Date.now() / 86400000) - 1) currentStreak = 0;
     return {
+      currentStreak,
+      longestStreak,
       username: String(name.username),
       soloRuns: Number(totals.solo),
       duels: Number(totals.played) - Number(totals.solo),
@@ -91,9 +119,18 @@ export class Accounts {
   ) {
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won) VALUES(?,?,?,?,?,?,?)',
+        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won,completedDay) VALUES(?,?,?,?,?,?,?,?)',
       )
-      .run(run, id, pack, topic, Number(solo), score, Number(won));
+      .run(
+        run,
+        id,
+        pack,
+        topic,
+        Number(solo),
+        score,
+        Number(won),
+        Math.floor(Date.now() / 86400000),
+      );
   }
 }
 

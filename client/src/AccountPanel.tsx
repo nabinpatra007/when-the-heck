@@ -86,8 +86,8 @@ export function AccountPanel({
       {status &&
         (!status.available ? (
           <p>
-            Account saving is currently unavailable. Guest scores stay on this
-            browser.
+            Sign-in is currently unavailable. You can still play solo as a
+            guest.
           </p>
         ) : account ? (
           <>
@@ -96,6 +96,14 @@ export function AccountPanel({
               {account.soloRuns} solo runs · {account.duels} duels ·{' '}
               {account.wins} duel wins
             </p>
+            <p>
+              Daily streak: <b>{account.currentStreak}</b> · Longest:{' '}
+              <b>{account.longestStreak}</b>
+            </p>
+            <small>
+              Finish a solo run or duel to count the day. Days reset at midnight
+              UTC.
+            </small>
             {account.bests.length > 0 && (
               <details>
                 <summary>Personal bests by topic</summary>
@@ -116,10 +124,13 @@ export function AccountPanel({
             )}
           </>
         ) : playing ? (
-          <p>Sign up on the home screen to save future games.</p>
+          <p>Guest run · Sign in on the home screen to save future results.</p>
         ) : (
           <>
-            <p>Save completed games and see your best scores on any device.</p>
+            <p>
+              Sign in to duel other players and save your scores, streaks, and
+              records.
+            </p>
             {!mode ? (
               <div className="account-actions">
                 <button onClick={() => setMode('signup')}>Sign up</button>

@@ -8,7 +8,7 @@ import type {
   Snapshot,
   Notices,
 } from '../../shared/game';
-import { useAccountStatus } from './AccountPanel';
+import { AccountPanel, useAccountStatus } from './AccountPanel';
 import { PlayerMenu } from './PlayerMenu';
 import { topics, topicNames, type Topic } from '../../shared/topics';
 import { Landing, Sketch, packNames, type Mode } from './Landing';
@@ -40,9 +40,6 @@ const notices: Notices[] = [
   'match_ended',
   'player_disconnected',
 ];
-function bestKey(pack: Pack, topic: Topic) {
-  return 'solo-best-' + pack + (topic === 'random' ? '' : '-' + topic);
-}
 function App() {
   const [s, state] = useState<Snapshot | null>(null),
     [mode, choose] = useState<Mode | null>(invite ? 'buddy' : null),
@@ -73,14 +70,6 @@ function App() {
     modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     function update(v: Snapshot) {
-      if (v.solo && v.phase === 'final') {
-        const key = bestKey(v.pack, v.topic);
-        const previous = Number(localStorage.getItem(key)) || 0;
-        localStorage.setItem(
-          key,
-          String(Math.max(previous, v.players[0].score)),
-        );
-      }
       active.current = true;
       state(v);
       pending(false);
@@ -192,6 +181,11 @@ function App() {
     setDemo(null);
     notify('');
   }
+  function sessionChanged() {
+    refreshProfile();
+    socket.disconnect().connect();
+    localStorage.setItem('profile-change', String(Date.now()));
+  }
   function start(e: React.FormEvent) {
     e.preventDefault();
     if (!online || busy) return;
@@ -227,7 +221,7 @@ function App() {
     ? (account.bests.find(
         (b) => b.pack === currentPack && b.topic === currentTopic,
       )?.score ?? 0)
-    : Number(localStorage.getItem(bestKey(currentPack, currentTopic))) || 0;
+    : null;
   const result =
     s?.phase === 'results'
       ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
@@ -328,11 +322,7 @@ function App() {
                 toggleMusic(!musicEnabled);
                 localStorage.setItem('music', musicEnabled ? 'off' : 'on');
               }}
-              sessionChanged={() => {
-                refreshProfile();
-                socket.disconnect().connect();
-                localStorage.setItem('profile-change', String(Date.now()));
-              }}
+              sessionChanged={sessionChanged}
               profile={profile}
               leaveLabel={s ? (s.solo ? 'Leave run' : 'Leave room') : undefined}
               leave={home}
@@ -344,6 +334,7 @@ function App() {
         {!s ? (
           <>
             <Landing
+              signedIn={!!account}
               pack={pack}
               topic={topic}
               setTopic={(value) => {
@@ -425,9 +416,11 @@ function App() {
                     <span>
                       Correct guesses <b>{me?.score} / 20</b>
                     </span>
-                    <span>
-                      Personal best <b>{best} / 20</b>
-                    </span>
+                    {account && (
+                      <span>
+                        Personal best <b>{best} / 20</b>
+                      </span>
+                    )}
                   </div>
                 ) : (
                   <Scoreboard s={s} />
@@ -659,7 +652,7 @@ function App() {
             <p>
               Match four years to four events in 40 seconds. Drag a year onto an
               event, or tap the year and then the event. In Single Player, every
-              correct year earns one point toward your best out of 20. In a
+              correct year earns one point toward your score out of 20. In a
               duel, match all four to score; the final round pays double.
             </p>
             {demo ? (
@@ -699,10 +692,29 @@ function App() {
               {!(mode === 'buddy' && join) && (
                 <p>
                   {packNames[pack]} · {topicNames[topic]}
-                  {mode === 'solo' ? ' · Personal best: ' + best + '/20' : ''}
+                  {mode === 'solo' && account
+                    ? ' · Personal best: ' + best + '/20'
+                    : ''}
                 </p>
               )}
-              {queue ? (
+              {mode !== 'solo' && !account ? (
+                <>
+                  <AccountPanel
+                    open
+                    playing={false}
+                    profile={profile}
+                    sessionChanged={sessionChanged}
+                  />
+                  <button
+                    onClick={() => {
+                      choose('solo');
+                      notify('');
+                    }}
+                  >
+                    Play solo as a guest
+                  </button>
+                </>
+              ) : queue ? (
                 <>
                   <p className="waiting">
                     Searching for another human contestant…

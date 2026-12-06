@@ -6,6 +6,8 @@ export type AccountProgress = {
   soloRuns: number;
   duels: number;
   wins: number;
+  currentStreak: number;
+  longestStreak: number;
   bests: { pack: Pack; topic: Topic; score: number }[];
 };
 
