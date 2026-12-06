@@ -1,3 +1,4 @@
+import { resultCard, shareText } from './share';
 import { rating } from '../../shared/ratings';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -645,25 +646,7 @@ function App() {
                         </button>
                       )}
                       <button
-                        onClick={() =>
-                          copy(
-                            s.solo
-                              ? 'When the Heck?! · ' +
-                                  packNames[s.pack] +
-                                  ' · ' +
-                                  topicNames[s.topic] +
-                                  ' · ' +
-                                  me?.score +
-                                  '/20 correct guesses'
-                              : 'When the Heck?! ' +
-                                  s.players
-                                    .map((p) => p.name + ' ' + p.score)
-                                    .join(' vs ') +
-                                  (winner
-                                    ? ' · ' + winner.name + ' wins!'
-                                    : ' · Draw!'),
-                          )
-                        }
+                        onClick={() => shareText(resultCard(s, account?.currentStreak ?? 0, location.origin), copy)}
                       >
                         Share result
                       </button>
