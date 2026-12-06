@@ -1,6 +1,6 @@
 # Working on When the Heck?!
 
-Use Node 22.12 or later from the repository root. Install with npm. For local development use npm run dev. The Express process also runs Vite middleware. Production uses a single Express/Socket.IO service serving dist/client. Keep server-only content and client assets in their existing directories.
+Use Node 22.13 or later from the repository root. Install with npm. For local development use npm run dev. The Express process also runs Vite middleware. Production uses a single Express/Socket.IO service serving dist/client. Keep server-only content and client assets in their existing directories.
 
 ## Rules and boundaries
 

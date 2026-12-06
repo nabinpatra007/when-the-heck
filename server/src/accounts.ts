@@ -1,0 +1,254 @@
+import express from 'express';
+import { DatabaseSync } from 'node:sqlite';
+import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { z } from 'zod';
+import type { Pack } from '../../shared/game';
+import type { Topic } from '../../shared/topics';
+import type { AccountProgress } from '../../shared/account';
+
+const sessionAge = 30 * 86400 * 1000;
+const credentials = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .regex(/^[a-zA-Z0-9_]{3,24}$/),
+    password: z.string().min(12).max(128),
+  })
+  .strict();
+const digest = (token: string) =>
+  createHash('sha256').update(token).digest('hex');
+function sessionKey(cookie = '') {
+  const token = /(?:^|;\s*)wth_session=([a-f0-9]{64})(?:;|$)/.exec(cookie)?.[1];
+  return token ? digest(token) : '';
+}
+function derive(password: string, salt: string): Promise<Buffer> {
+  return new Promise((resolve, reject) =>
+    scrypt(
+      password,
+      salt,
+      32,
+      { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 * 1024 },
+      (err, result) => (err ? reject(err) : resolve(result)),
+    ),
+  );
+}
+
+export class Accounts {
+  readonly db: DatabaseSync;
+  constructor(file: string) {
+    if (file !== ':memory:')
+      mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    this.db = new DatabaseSync(file);
+    this.db.exec(`
+      PRAGMA journal_mode=WAL;
+      PRAGMA busy_timeout=3000;
+      PRAGMA foreign_keys=ON;
+      CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS sessions(key TEXT PRIMARY KEY, user INTEGER NOT NULL REFERENCES users(id), expires INTEGER NOT NULL);
+      CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+      CREATE TABLE IF NOT EXISTS results(run TEXT NOT NULL, user INTEGER NOT NULL REFERENCES users(id), pack TEXT NOT NULL, topic TEXT NOT NULL, solo INTEGER NOT NULL, score INTEGER NOT NULL, won INTEGER NOT NULL, PRIMARY KEY(run,user));
+      CREATE INDEX IF NOT EXISTS results_by_user ON results(user,solo,pack,topic);
+    `);
+  }
+  owner(cookie?: string) {
+    const row = this.db
+      .prepare('SELECT user FROM sessions WHERE key=? AND expires>?')
+      .get(sessionKey(cookie), Date.now());
+    return row ? Number(row.user) : null;
+  }
+  progress(id: number): AccountProgress {
+    const name = this.db
+      .prepare('SELECT username FROM users WHERE id=?')
+      .get(id)!;
+    const totals = this.db
+      .prepare(
+        'SELECT COUNT(*) AS played, COALESCE(SUM(solo),0) AS solo, COALESCE(SUM(won),0) AS wins FROM results WHERE user=?',
+      )
+      .get(id)!;
+    return {
+      username: String(name.username),
+      soloRuns: Number(totals.solo),
+      duels: Number(totals.played) - Number(totals.solo),
+      wins: Number(totals.wins),
+      bests: this.db
+        .prepare(
+          'SELECT pack,topic,MAX(score) AS score FROM results WHERE user=? AND solo=1 GROUP BY pack,topic ORDER BY pack,topic',
+        )
+        .all(id) as AccountProgress['bests'],
+    };
+  }
+  record(
+    run: string,
+    id: number,
+    pack: Pack,
+    topic: Topic,
+    solo: boolean,
+    score: number,
+    won: boolean,
+  ) {
+    this.db
+      .prepare(
+        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won) VALUES(?,?,?,?,?,?,?)',
+      )
+      .run(run, id, pack, topic, Number(solo), score, Number(won));
+  }
+}
+
+export function accountRoutes(store: Accounts | null) {
+  const api = express.Router();
+  api.use((_req, res, next) => {
+    res.set('Cache-Control', 'no-store');
+    next();
+  });
+  api.get('/', (req, res) => {
+    const id = store?.owner(req.headers.cookie);
+    res.json({
+      available: !!store,
+      account: store && id ? store.progress(id) : null,
+    });
+  });
+  api.use(
+    (req, res, next) => {
+      if (!store) {
+        res
+          .status(503)
+          .json({ error: 'Account storage is currently unavailable.' });
+        return;
+      }
+      const origin = req.get('origin');
+      if (
+        !req.is('application/json') ||
+        (origin &&
+          (process.env.PUBLIC_ORIGIN
+            ? origin !== process.env.PUBLIC_ORIGIN
+            : origin !== req.protocol + '://' + req.get('host') &&
+              origin !== 'https://' + req.get('host')))
+      ) {
+        res
+          .status(403)
+          .json({ error: 'Open the game to manage your account.' });
+        return;
+      }
+      next();
+    },
+    express.json({ limit: '2kb' }),
+  );
+  // A short per-address window and a worker cap bound password hashing costs.
+  const attempts = new Map<string, { count: number; until: number }>();
+  let hashing = 0;
+  let nextSweep = 0;
+  const options = {
+    httpOnly: true,
+    sameSite: 'lax' as const,
+    path: '/',
+    secure:
+      !!process.env.RAILWAY_ENVIRONMENT_ID ||
+      process.env.PUBLIC_ORIGIN?.startsWith('https:') === true,
+  };
+  api.post('/logout', (req, res) => {
+    store!.db
+      .prepare('DELETE FROM sessions WHERE key=?')
+      .run(sessionKey(req.headers.cookie));
+    res.clearCookie('wth_session', options).json({ ok: true });
+  });
+  api.post(['/signup', '/login'], async (req, res) => {
+    const input = credentials.safeParse(req.body);
+    if (!input.success) {
+      res.status(400).json({
+        error:
+          'Use 3–24 letters, digits or underscores for your username and a password of 12–128 characters.',
+      });
+      return;
+    }
+    const addr = req.ip ?? 'unknown',
+      now = Date.now();
+    if (now >= nextSweep) {
+      for (const [key, v] of attempts) if (v.until <= now) attempts.delete(key);
+      nextSweep = now + 60000;
+    }
+    const limit = attempts.get(addr);
+    const bucket =
+      limit && limit.until > now ? limit : { count: 0, until: now + 60000 };
+    attempts.set(addr, bucket);
+    if (++bucket.count > 15 || hashing >= 4) {
+      res
+        .status(429)
+        .json({ error: 'Too many attempts. Try again in a minute.' });
+      return;
+    }
+    const { username, password } = input.data;
+    const signup = req.path === '/signup';
+    hashing++;
+    try {
+      const db = store!.db;
+      const user = signup
+        ? undefined
+        : db
+            .prepare('SELECT id,salt,hash FROM users WHERE username=?')
+            .get(username);
+      const salt = user ? String(user.salt) : randomBytes(16).toString('hex');
+      const hash = await derive(password, salt);
+      if (
+        !signup &&
+        (!user || !timingSafeEqual(hash, Buffer.from(String(user.hash), 'hex')))
+      ) {
+        res.status(401).json({ error: 'Check your username and password.' });
+        return;
+      }
+      const token = randomBytes(32).toString('hex');
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        let id = Number(user?.id);
+        if (signup) {
+          const created = db
+            .prepare(
+              'INSERT INTO users(username,salt,hash) VALUES(?,?,?) ON CONFLICT(username) DO NOTHING',
+            )
+            .run(username, salt, hash.toString('hex'));
+          if (!created.changes) {
+            db.exec('ROLLBACK');
+            res.status(409).json({ error: 'That username is taken.' });
+            return;
+          }
+          id = Number(created.lastInsertRowid);
+        }
+        db.prepare('DELETE FROM sessions WHERE expires<=? OR key=?').run(
+          now,
+          sessionKey(req.headers.cookie),
+        );
+        db.prepare('INSERT INTO sessions(key,user,expires) VALUES(?,?,?)').run(
+          digest(token),
+          id,
+          now + sessionAge,
+        );
+        db.exec('COMMIT');
+      } catch (err) {
+        db.exec('ROLLBACK');
+        throw err;
+      }
+      res
+        .cookie('wth_session', token, { ...options, maxAge: sessionAge })
+        .status(signup ? 201 : 200)
+        .json({ ok: true });
+    } finally {
+      hashing--;
+    }
+  });
+  api.use(
+    (
+      err: Error,
+      _req: express.Request,
+      res: express.Response,
+      next: express.NextFunction,
+    ) => {
+      if (res.headersSent) return next(err);
+      res
+        .status(503)
+        .json({ error: 'Unable to update your account. Please try again.' });
+    },
+  );
+  return api;
+}

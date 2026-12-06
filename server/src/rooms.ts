@@ -14,12 +14,14 @@ import {
   type RoundResult,
 } from '../../shared/game';
 import type { Topic } from '../../shared/topics';
+import type { Accounts } from './accounts';
 import { topicPool } from './topics';
 import { draw, score, champion, matchedYears, type Entry } from './engine';
 
 type Peer = Socket<Commands, ServerEvents>;
 type Player = Person & {
   key: string;
+  account: number | null;
   token: string;
   socket?: Peer;
   grace?: NodeJS.Timeout;
@@ -43,11 +45,13 @@ type Room = {
   winner: string | null;
   forfeit: boolean;
   created: number;
+  runId: string;
 };
 export function attachGame(
   http: HttpServer,
   bank: EventRecord[],
   timing = { play: 40000, count: 3000, reveal: 5000, grace: 30000 },
+  accounts: Accounts | null = null,
 ) {
   const io = new Server<Commands, ServerEvents>(http, {
     maxHttpBufferSize: 4096,
@@ -141,6 +145,35 @@ export function attachGame(
         p.socket.emit(event, snapshot);
       }
   }
+  function recordResult(r: Room, p: Player) {
+    const account = p.account;
+    if (!accounts || !account) return;
+    const { runId, pack, topic, solo, winner } = r;
+    const points = p.score;
+    const save = (retry: boolean) => {
+      try {
+        accounts.record(
+          runId,
+          account,
+          pack,
+          topic,
+          solo,
+          points,
+          winner === p.id,
+        );
+      } catch {
+        if (retry) setTimeout(() => save(false), 1000).unref();
+        else {
+          console.error('Could not persist a completed match result');
+          p.socket?.emit('game_error', {
+            message:
+              'Your match finished, but account progress could not be saved.',
+          });
+        }
+      }
+    };
+    save(true);
+  }
   function finishRound(r: Room) {
     if (r.phase !== 'playing') return;
     clearTimeout(r.timer);
@@ -183,6 +216,7 @@ export function attachGame(
               r.history,
             );
         r.players.forEach((p) => (p.ready = false));
+        r.players.forEach((p) => recordResult(r, p));
         send(r, 'match_ended');
       } else countdown(r);
     }, timing.reveal);
@@ -202,6 +236,11 @@ export function attachGame(
     if (r.entries.size === r.players.length) finishRound(r);
   }
   function countdown(r: Room) {
+    if (r.round === 0) {
+      r.runId = randomUUID();
+      for (const p of r.players)
+        p.account = accounts?.owner(p.socket?.request.headers.cookie) ?? null;
+    }
     r.round++;
     r.entries.clear();
     r.cards = draw(r.pool, r.used, r.round);
@@ -223,6 +262,7 @@ export function attachGame(
       id: randomUUID(),
       name,
       key,
+      account: accounts?.owner(socket.request.headers.cookie) ?? null,
       socket,
       token: randomBytes(24).toString('hex'),
       ready: false,
@@ -265,6 +305,7 @@ export function attachGame(
       winner: null,
       forfeit: false,
       created: Date.now(),
+      runId: '',
     };
     rooms.set(code, r);
     return r;
@@ -376,12 +417,24 @@ export function attachGame(
       const r = rooms.get(code);
       if (!r || r.phase !== 'lobby' || r.players.length >= 2)
         throw Error('That room is full, expired or already playing.');
-      join(r, player(name, key, s));
+      const contestant = player(name, key, s);
+      if (
+        contestant.account &&
+        r.players.some((p) => p.account === contestant.account)
+      )
+        throw Error('Use different accounts to play each other.');
+      join(r, contestant);
     });
     action('find_match', ({ name, pack, topic }) => {
       idle();
+      const account = accounts?.owner(s.request.headers.cookie);
       const match = [...queue].find(
-        ([, v]) => v.key !== key && v.pack === pack && v.topic === topic,
+        ([other, v]) =>
+          v.key !== key &&
+          v.pack === pack &&
+          v.topic === topic &&
+          (!account ||
+            accounts?.owner(other.request.headers.cookie) !== account),
       );
       if (!match) {
         queue.set(s, { name, key, pack, topic, joined: Date.now() });

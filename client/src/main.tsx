@@ -8,6 +8,7 @@ import type {
   Snapshot,
   Notices,
 } from '../../shared/game';
+import { useAccountStatus } from './AccountPanel';
 import { PlayerMenu } from './PlayerMenu';
 import { topics, topicNames, type Topic } from '../../shared/topics';
 import { Landing, Sketch, packNames, type Mode } from './Landing';
@@ -59,12 +60,14 @@ function App() {
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
     [musicEnabled, toggleMusic] = useState(
-      localStorage.getItem('music') !== 'off',
+      localStorage.getItem('music') === 'on',
     ),
     [sound, mute] = useState(localStorage.getItem('sound') !== 'off'),
     [msg, notify] = useState(''),
     [now, tick] = useState(Date.now()),
     [busy, pending] = useState(false);
+  const profile = useAccountStatus(s?.phase === 'final');
+  const refreshProfile = profile.refresh;
   const clock = useRef(0),
     active = useRef(false),
     modal = useRef<HTMLDialogElement>(null);
@@ -93,11 +96,12 @@ function App() {
       const previous = sessionStorage.getItem('seat');
       if (previous) socket.emit('reconnect_player', JSON.parse(previous));
     });
-    socket.on('disconnect', () => {
+    socket.on('disconnect', (reason) => {
       connect(false);
       pending(false);
       enqueue(false);
-      if (!active.current) notify('Connection lost. Reconnecting…');
+      if (!active.current && reason !== 'io client disconnect')
+        notify('Connection lost. Reconnecting…');
     });
     socket.on('room_created', (seat) =>
       sessionStorage.setItem('seat', JSON.stringify(seat)),
@@ -117,12 +121,20 @@ function App() {
         active.current = false;
       }
     });
+    function syncSession(event: StorageEvent) {
+      if (event.key === 'profile-change') {
+        refreshProfile();
+        socket.disconnect().connect();
+      }
+    }
+    window.addEventListener('storage', syncSession);
     socket.connect();
     return () => {
+      window.removeEventListener('storage', syncSession);
       socket.removeAllListeners();
       socket.disconnect();
     };
-  }, []);
+  }, [refreshProfile]);
   useEffect(() => {
     if (s?.phase !== 'countdown' && s?.phase !== 'playing') return;
     const t = setInterval(() => tick(Date.now() + clock.current), 90);
@@ -208,9 +220,14 @@ function App() {
   const me = s?.players.find((p) => p.id === s.you),
     rival = s?.players.find((p) => p.id !== s.you),
     winner = s?.players.find((p) => p.id === s.winner);
-  const best =
-    Number(localStorage.getItem(bestKey(s?.pack ?? pack, s?.topic ?? topic))) ||
-    0;
+  const currentPack = s?.pack ?? pack,
+    currentTopic = s?.topic ?? topic;
+  const account = profile.status?.account;
+  const best = account
+    ? (account.bests.find(
+        (b) => b.pack === currentPack && b.topic === currentTopic,
+      )?.score ?? 0)
+    : Number(localStorage.getItem(bestKey(currentPack, currentTopic))) || 0;
   const result =
     s?.phase === 'results'
       ? s.history.at(-1)?.results.find((entry) => entry.id === s.you)
@@ -311,6 +328,12 @@ function App() {
                 toggleMusic(!musicEnabled);
                 localStorage.setItem('music', musicEnabled ? 'off' : 'on');
               }}
+              sessionChanged={() => {
+                refreshProfile();
+                socket.disconnect().connect();
+                localStorage.setItem('profile-change', String(Date.now()));
+              }}
+              profile={profile}
               leaveLabel={s ? (s.solo ? 'Leave run' : 'Leave room') : undefined}
               leave={home}
             />

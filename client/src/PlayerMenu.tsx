@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { AccountPanel, type ProfileState } from './AccountPanel';
 import { ThemeSelect } from './ThemeSelect';
 
 type Props = {
@@ -10,11 +11,14 @@ type Props = {
   music: boolean;
   toggleSound: () => void;
   toggleMusic: () => void;
+  profile: ProfileState;
+  sessionChanged: () => void;
   leaveLabel?: string;
   leave: () => void;
 };
 
 export function PlayerMenu(props: Props) {
+  const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDialogElement>(null);
   const [draft, setDraft] = useState(props.name);
   return (
@@ -24,12 +28,19 @@ export function PlayerMenu(props: Props) {
         aria-haspopup="dialog"
         onClick={() => {
           setDraft(props.name);
+          setOpen(true);
+          props.profile.refresh();
           panel.current?.showModal();
         }}
       >
         <span aria-hidden="true">☰</span> Menu
       </button>
-      <dialog ref={panel} className="player-menu" aria-label="Player menu">
+      <dialog
+        onClose={() => setOpen(false)}
+        ref={panel}
+        className="player-menu"
+        aria-label="Player menu"
+      >
         <div className="dialogTop">
           <span>Player menu</span>
           <button
@@ -66,10 +77,19 @@ export function PlayerMenu(props: Props) {
         </form>
         <div className="menu-best">
           <span>
-            Personal best on this browser<small>{props.category}</small>
+            {props.profile.status?.account
+              ? 'Personal best on this account'
+              : 'Personal best on this browser'}
+            <small>{props.category}</small>
           </span>
           <b>{props.best} / 20</b>
         </div>
+        <AccountPanel
+          open={open}
+          playing={!!props.leaveLabel}
+          profile={props.profile}
+          sessionChanged={props.sessionChanged}
+        />
         <h2>Settings</h2>
         <div className="menu-row">
           <span>Theme</span>

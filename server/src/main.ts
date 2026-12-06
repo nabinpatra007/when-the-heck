@@ -2,6 +2,7 @@ import express from 'express';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { Accounts, accountRoutes } from './accounts';
 import { attachGame } from './rooms';
 if (process.loadEnvFile) {
   try {
@@ -13,20 +14,38 @@ if (process.loadEnvFile) {
 const app = express();
 app.disable('x-powered-by');
 const http = createServer(app);
+const volume = process.env.RAILWAY_VOLUME_MOUNT_PATH;
+const hosted =
+  !!process.env.RAILWAY_ENVIRONMENT_ID || process.env.NODE_ENV === 'production';
+const accountFile =
+  process.env.ACCOUNT_DB_PATH ||
+  (volume
+    ? path.join(volume, 'accounts.sqlite')
+    : hosted
+      ? null
+      : '.local-data/accounts.sqlite');
+const accounts = accountFile ? new Accounts(accountFile) : null;
+if (process.env.RAILWAY_ENVIRONMENT_ID) app.set('trust proxy', 1);
 const play = Number(process.env.ROUND_MS ?? 40000);
 if (!Number.isInteger(play) || play < 1000 || play > 120000)
   throw Error('ROUND_MS must be between 1000 and 120000');
-attachGame(http, JSON.parse(readFileSync('server/data/events.json', 'utf8')), {
-  play,
-  count: 3000,
-  reveal: 5000,
-  grace: 30000,
-});
+attachGame(
+  http,
+  JSON.parse(readFileSync('server/data/events.json', 'utf8')),
+  {
+    play,
+    count: 3000,
+    reveal: 5000,
+    grace: 30000,
+  },
+  accounts,
+);
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+app.use('/api/account', accountRoutes(accounts));
 app.get('/health', (_req, res) => res.json({ ok: true }));
 if (process.argv[1]?.endsWith('.ts')) {
   const { createServer } = await import('vite');

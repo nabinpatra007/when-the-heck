@@ -12,7 +12,7 @@ Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-l
 
 ## Play on your computer
 
-Install **Node.js 22.12 or later** (the current LTS is a good choice). Download the project from the green **Code → Download ZIP** button on GitHub and unzip it, or clone the repository with Git. Open a terminal in the folder that contains `package.json`. On Windows, opening that folder in File Explorer, typing `powershell` in the address bar and pressing Enter opens a terminal there.
+Install **Node.js 22.13 or later** (the current LTS is a good choice). Download the project from the green **Code → Download ZIP** button on GitHub and unzip it, or clone the repository with Git. Open a terminal in the folder that contains `package.json`. On Windows, opening that folder in File Explorer, typing `powershell` in the address bar and pressing Enter opens a terminal there.
 
 ```sh
 npm install
@@ -29,7 +29,7 @@ npm start
 - **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
 - **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to Single Player. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
 - **Single Player** gives one point per correctly matched year, up to 20 in five rounds. Completed runs update a personal best on this device for the chosen category.
-- **How to play** opens an untimed practice round with four example cards. The first tap or keypress starts an original brass-and-mallet intro. Each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. Open Menu for your browser-local nickname, personal best, theme, music and all-audio controls. Music mutes just the backing track. All audio mutes music and effects together. Leave run or Leave room appears here during a game. How to play is available from the home screen. The game respects your browser’s reduced-motion setting.
+- **How to play** opens an untimed practice round with four example cards. Music starts off for a new browser. With Music enabled, the first interaction starts an original brass-and-mallet intro and each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. Open Menu for your browser-local nickname, personal best, theme, music and all-audio controls. Music mutes just the backing track. All audio mutes music and effects together. Leave run or Leave room appears here during a game. How to play is available from the home screen. The game respects your browser’s reduced-motion setting.
 
 A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
 
@@ -52,6 +52,12 @@ Refresh in the same tab to reclaim your seat. A temporary connection loss starts
 5. To update, push changes to the connected branch with automatic deployments enabled, or deploy the latest commit in Railway. A restart ends active rooms. Schedule updates between matches.
 
 Railway manages TLS and proxies Socket.IO on the same origin as the page. Use one replica and disable sleeping for uninterrupted games. Hosting availability and pricing depend on your Railway account.
+
+### Player accounts
+
+On the home screen, open **Menu → Sign up** to create a username and password. Signing in on any device shows completed solo runs, personal bests by region and topic, completed duels and duel wins in the profile. The server records results when the fifth round closes. Guests can still play immediately and keep device-local bests. Earlier guest scores stay on the device.
+
+For Railway, attach a **Volume** to the game service, mount it at `/data`, and apply the deployment. The app detects Railway’s volume mount path and stores `accounts.sqlite` there. Enable volume backups in Railway for recovery. A production service without persistent account storage continues to serve guest games. Local development uses `.local-data/accounts.sqlite`. To run on another host, set `ACCOUNT_DB_PATH` to a file on persistent storage. Run a single game service instance.
 
 ### Configuration
 

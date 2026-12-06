@@ -1377,3 +1377,26 @@ select:focus-visible {
   margin-top: 15px;
   width: 100%;
 }
+
+.account-panel {
+  margin-top: 14px;
+}
+.account-panel p {
+  margin: 8px 0;
+}
+.account-panel small {
+  display: block;
+  margin: 4px 0;
+}
+.account-panel summary {
+  cursor: pointer;
+}
+.account-panel ul {
+  padding-inline-start: 20px;
+}
+.account-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}

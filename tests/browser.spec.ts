@@ -152,22 +152,21 @@ test('tutorial, solo start, sound preference and refresh', async ({ page }) => {
   await card.click();
   await expect(card).toHaveClass(/selected/);
   await expect(statement).toHaveCSS('color', 'rgb(252, 243, 218)');
-  await expect(card.locator('.year-slot')).toHaveCSS('color', 'rgb(36, 33, 29)');
+  await expect(card.locator('.year-slot')).toHaveCSS(
+    'color',
+    'rgb(36, 33, 29)',
+  );
   await expect(page.locator('button.how')).toHaveCount(0);
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await expect(page.getByRole('button', { name: /Leave run/ })).toBeVisible();
   await expect(page.getByText('Personal best on this browser')).toBeVisible();
   const hand = await page.locator('.event strong').allTextContents();
   await page.getByRole('button', { name: 'Unmute sound' }).click();
-  await page.getByRole('button', { name: 'Mute music' }).click();
-  await expect(
-    page.getByRole('button', { name: 'Unmute music' }),
-  ).toBeVisible();
+  await page.getByRole('button', { name: 'Unmute music' }).click();
+  await expect(page.getByRole('button', { name: 'Mute music' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
-  await expect(
-    page.getByRole('button', { name: 'Unmute music' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Mute music' })).toBeVisible();
   await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.locator('.event strong')).toHaveText(hand);
   await expect(page.locator('.solo-score')).toBeVisible();
@@ -269,4 +268,43 @@ test('theme follows the system, persists overrides, and distinguishes partial ma
   await page.getByRole('button', { name: 'Menu', exact: true }).click();
   await theme.selectOption('light');
   await expect(root).toHaveAttribute('data-theme', 'light');
+});
+
+test('a player can register and sign in from a second browser', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  const username = 'tester_' + Date.now();
+  await page.goto('/');
+  const menu = { name: 'Menu', exact: true };
+  await page.getByRole('button', menu).click();
+  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await page.getByLabel('Username', { exact: true }).fill(username);
+  await page
+    .getByLabel('Password', { exact: true })
+    .fill('An example test passphrase.');
+  await page
+    .getByRole('button', { name: 'Create account', exact: true })
+    .click();
+  await expect(page.getByText('Signed in as ' + username)).toBeVisible();
+  const second = await browser.newContext();
+  try {
+    const other = await second.newPage();
+    await other.goto(baseURL!);
+    await other.getByRole('button', menu).click();
+    await other.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await other.getByLabel('Username', { exact: true }).fill(username);
+    await other
+      .getByLabel('Password', { exact: true })
+      .fill('An example test passphrase.');
+    await other.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await expect(other.getByText('Signed in as ' + username)).toBeVisible();
+    await other.getByRole('button', { name: 'Sign out' }).click();
+    await expect(
+      other.getByRole('button', { name: 'Sign up', exact: true }),
+    ).toBeVisible();
+  } finally {
+    await second.close();
+  }
 });

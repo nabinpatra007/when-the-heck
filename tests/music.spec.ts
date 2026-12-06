@@ -34,6 +34,13 @@ test('a round changes music at ten seconds, honors mute, and gives one private a
     };
   });
   await page.goto('/');
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await expect(
+    page.getByRole('button', { name: 'Unmute music' }),
+  ).toBeVisible();
+  expect(events.filter((e) => e.type === 'track')).toHaveLength(0);
+  await page.getByRole('button', { name: 'Unmute music' }).click();
+  await page.getByRole('button', { name: 'Close menu' }).click();
   await page.getByRole('button', { name: /How to play/ }).click();
   const tracks = () => events.filter((e) => e.type === 'track');
   await expect
