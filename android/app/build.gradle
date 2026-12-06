@@ -5,7 +5,10 @@ android {
     namespace 'com.whentheheck.game'
     compileSdk 35
 
+    buildFeatures { buildConfig true }
     defaultConfig {
+        def host = providers.gradleProperty('gameHost').getOrElse('https://whentheheck.online')
+        buildConfigField 'String', 'GAME_HOST', groovy.json.JsonOutput.toJson(host)
         applicationId 'com.whentheheck.game.test'
         minSdk 26
         targetSdk 35

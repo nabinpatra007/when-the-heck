@@ -23,3 +23,5 @@ For a scored game, choose **India** or **Rest of the World**, select **Single Pl
 Open the repository’s `android` folder in Android Studio with Android SDK 35 and JDK 17 or newer. Sync the project and run the `app` configuration on a device or emulator. Use **Build APK(s)** to create a locally signed debug APK. A local debug build uses your development signing key.
 
 The offline packs live in `app/src/main/assets/offline.tsv`. The app reuses the three original soundtrack files from `client/src/audio`. Online rooms use the Java Socket.IO client and receive the same filtered round snapshots as the web client.
+
+Online rooms default to https://whentheheck.online. Override the host at build time with `gradle :app:assembleDebug -PgameHost=https://example.org` from this directory.

@@ -8,7 +8,7 @@ import java.net.URI;
 import org.json.*;
 
 final class RoomConnection {
-  static final String HOST = "https://when-the-heck-production.up.railway.app";
+  static final String HOST = BuildConfig.GAME_HOST;
 
   interface Listener {
     void receive(String event, JSONObject data);
