@@ -74,9 +74,12 @@ if (process.argv[1]?.endsWith('.ts')) {
     next();
   });
   const directory = path.resolve('dist/client');
-  app.use(express.static(directory));
+  const origin=new URL(process.env.PUBLIC_ORIGIN?.split(',')[0].trim() || 'https://whentheheck.online').origin;
+  const page=readFileSync(path.join(directory,'index.html'),'utf8').replaceAll('https://whentheheck.online/',origin+'/');
+  app.get(['/', '/index.html'],(_req,res)=>res.type('html').send(page));
+  app.use(express.static(directory,{index:false}));
   app.get('/{*path}', (_req, res) =>
-    res.sendFile(path.join(directory, 'index.html')),
+    res.type('html').send(page),
   );
 }
 const portFlag = process.argv.indexOf('--port');
