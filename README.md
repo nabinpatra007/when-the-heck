@@ -66,7 +66,8 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | PORT | 3000 | HTTP and Socket.IO listener on all interfaces. Railway supplies this automatically. |
-| PUBLIC_ORIGIN | Incoming request host | Set to the public origin for production browser handshake checks and HTTPS device cookies. |
+| CANONICAL_REDIRECT | false | Redirect page requests to the first public origin when enabled. |
+| PUBLIC_ORIGIN | Incoming request host | Comma-separated allowed origins, canonical first. Use https://whentheheck.online,https://when-the-heck-production.up.railway.app for both hosts. |
 | ROUND_MS | 40000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 40000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
 

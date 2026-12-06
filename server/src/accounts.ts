@@ -1,3 +1,4 @@
+import {allowsOrigin,secureCookies} from './origins';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -158,11 +159,7 @@ export function accountRoutes(store: Accounts | null) {
       const origin = req.get('origin');
       if (
         !req.is('application/json') ||
-        (origin &&
-          (process.env.PUBLIC_ORIGIN
-            ? origin !== process.env.PUBLIC_ORIGIN
-            : origin !== req.protocol + '://' + req.get('host') &&
-              origin !== 'https://' + req.get('host')))
+        !allowsOrigin(origin,req.get('host'))
       ) {
         res
           .status(403)
@@ -181,9 +178,7 @@ export function accountRoutes(store: Accounts | null) {
     httpOnly: true,
     sameSite: 'lax' as const,
     path: '/',
-    secure:
-      !!process.env.RAILWAY_ENVIRONMENT_ID ||
-      process.env.PUBLIC_ORIGIN?.startsWith('https:') === true,
+    secure:secureCookies(),
   };
   api.post('/logout', (req, res) => {
     store!.db

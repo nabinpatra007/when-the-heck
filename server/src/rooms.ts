@@ -1,3 +1,4 @@
+import {allowsOrigin,secureCookies} from './origins';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
@@ -61,10 +62,7 @@ export function attachGame(
       try {
         cb(
           null,
-          !origin ||
-            (process.env.PUBLIC_ORIGIN
-              ? origin === process.env.PUBLIC_ORIGIN
-              : new URL(origin).host === req.headers.host),
+          allowsOrigin(origin,req.headers.host),
         );
       } catch {
         cb(null, false);
@@ -83,7 +81,7 @@ export function attachGame(
       raw && sign(raw[1]) === raw[2] ? raw[1] : randomBytes(16).toString('hex');
     keys.set(req, id);
     headers['set-cookie'] = [
-      `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${process.env.PUBLIC_ORIGIN?.startsWith('https:') ? '; Secure' : ''}`,
+      `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secureCookies() ? '; Secure' : ''}`,
     ];
   });
   const rooms = new Map<string, Room>(),

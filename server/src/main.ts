@@ -1,3 +1,4 @@
+import {publicOrigins} from './origins';
 import express from 'express';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -74,8 +75,12 @@ if (process.argv[1]?.endsWith('.ts')) {
     next();
   });
   const directory = path.resolve('dist/client');
-  const origin=new URL(process.env.PUBLIC_ORIGIN?.split(',')[0].trim() || 'https://whentheheck.online').origin;
+  const origin=publicOrigins()[0] ?? 'https://whentheheck.online';
   const page=readFileSync(path.join(directory,'index.html'),'utf8').replaceAll('https://whentheheck.online/',origin+'/');
+  if(process.env.CANONICAL_REDIRECT==='true')app.use((req,res,next)=>{
+    if(req.method==='GET' && req.accepts('html') && ['/', '/index.html','/about'].includes(req.path) && req.get('host')!==new URL(origin).host)res.redirect(308,origin+req.originalUrl);
+    else next();
+  });
   app.get(['/', '/index.html'],(_req,res)=>res.type('html').send(page));
   app.use(express.static(directory,{index:false}));
   app.get('/{*path}', (_req, res) =>
