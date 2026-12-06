@@ -1,0 +1,19 @@
+{
+  "sports": [
+    "Sports"
+  ],
+  "history": [
+    "Indian history",
+    "World history"
+  ],
+  "geography": [
+    "Geography and exploration"
+  ],
+  "science": [
+    "Space exploration",
+    "Science and discoveries",
+    "Technology",
+    "Inventions",
+    "Internet history"
+  ]
+}

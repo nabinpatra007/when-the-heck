@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const pools=JSON.parse(readFileSync(new URL('../shared/topic-categories.json',import.meta.url),'utf8'));
 const categories = new Set([
   'World history',
   'Indian history',
@@ -100,6 +101,13 @@ export function validateEvents(records, minimumVerified = 300) {
     );
   if (verifiedYears.size < 4)
     errors.push('Need four distinct verified years for a round.');
+  if (minimumVerified >= 300) for (const [topic, fields] of Object.entries(pools)) {
+    for(const india of [true,false]) {
+      const eligible=records.filter(r => r?.verificationStatus==='verified' && (r.region==='India')===india && fields.includes(r.category));
+      if(eligible.length<40 || new Set(eligible.map(r=>r.year)).size<20)
+        errors.push((india?'India':'World')+' '+topic+' needs 40 verified cards and 20 distinct years.');
+    }
+  }
   return errors;
 }
 

@@ -1,6 +1,6 @@
 # The event bank
 
-The web catalog has 513 verified cards, spanning 1066–2024 across 16 categories. Of these, 196 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
+The web catalog has 843 verified cards, spanning the medieval era through the 2020s across 16 categories. Of these, 383 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
 
 ## Add a card
 
@@ -26,3 +26,18 @@ Original captions were written for this game. Individual records carry their own
 For any correction, update the title, fact or date and retain the original ID. Set the card to pending while resolving a disputed year.
 
 Player-facing topics group these editorial categories in `server/src/topics.ts`. Additional dated records cover Olympic hockey results, IPL titles, National Games hosts, state and union territory formation, national parks, first ascents, UNESCO inscriptions, UN admissions, and ISRO missions. Keep at least twenty distinct verified years per region and topic so any five-round draw remains possible.
+
+### Pool inventory before and after expansion
+
+| Pack | Topic | Before (cards / years) | After (cards / years) |
+|---|---|---:|---:|
+| India | Random | 196 / 92 | 383 / 151 |
+| World | Random | 317 / 151 | 460 / 179 |
+| India | Sports | 36 / 25 | 80 / 68 |
+| World | Sports | 39 / 31 | 80 / 71 |
+| India | History | 45 / 31 | 80 / 66 |
+| World | History | 28 / 28 | 80 / 80 |
+| India | Geography | 27 / 25 | 80 / 78 |
+| World | Geography | 34 / 27 | 80 / 65 |
+| India | Science | 25 / 24 | 80 / 79 |
+| World | Science | 83 / 60 | 87 / 62 |

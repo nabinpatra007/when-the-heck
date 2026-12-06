@@ -89,7 +89,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | server/data/events.json | Server-only historical event bank. |
 | scripts/validate-events.mjs, tests | Catalog checks, rules tests, real Socket.IO client integration tests and Playwright browser tests. |
 
-The web catalog includes **513 verified events**, including **196 tied to India**, spanning **1066–2024** and all 16 categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
+The web catalog includes **843 verified events**, including **383 tied to India**, spanning **the medieval era through the 2020s** and all 16 categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
 
 ## Run the checks
 
