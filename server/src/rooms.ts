@@ -39,6 +39,7 @@ type Room = {
   history: RoundResult[];
   timer?: NodeJS.Timeout;
   solo: boolean;
+  quick: boolean;
   pack: Pack;
   topic: Topic;
   pool: EventRecord[];
@@ -105,7 +106,7 @@ export function attachGame(
     if (!r.solo)
       for (const p of r.players) {
         if (!p.socket) throw Error('Both players must be connected.');
-        verifySeat(p, p.socket);
+        if (r.quick || p.account) verifySeat(p, p.socket);
       }
   }
   function clean(r: Room) {
@@ -154,6 +155,7 @@ export function attachGame(
             r.phase === 'playing'
               ? r.cards.map((card) => card.year).sort((a, b) => a - b)
               : [],
+          canSave: !r.quick && !r.solo && r.phase==='final' && !r.forfeit && !p.account,
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect: matched === null ? null : matched === 4,
           ownMatched: matched,
@@ -297,7 +299,7 @@ export function attachGame(
     }
     send(r, 'player_joined');
   }
-  function room(pack: Pack, topic: Topic, solo = false) {
+  function room(pack: Pack, topic: Topic, solo = false, quick = false) {
     let code = '';
     do {
       code = Array.from(
@@ -309,6 +311,7 @@ export function attachGame(
       code,
       pack,
       topic,
+      quick,
       pool: topicPool(bank, pack, topic),
       solo,
       phase: 'lobby',
@@ -422,21 +425,19 @@ export function attachGame(
       const r = members.get(s.id),
         p = r?.players.find((p) => p.socket === s);
       if (!r || !p) throw Error('Join a room first.');
-      if (!r.solo) verifySeat(p, s);
+      if (r.quick || p.account) verifySeat(p, s);
       return { r, p };
     }
     action('create_room', ({ name, pack, topic, solo }) => {
       idle();
-      if (!solo) requireAccount(s);
       const r = room(pack, topic, solo);
       join(r, player(name, key, s));
       if (solo) countdown(r);
     });
     action('join_room', ({ code, name }) => {
       idle();
-      requireAccount(s);
       const r = rooms.get(code);
-      if (!r || r.phase !== 'lobby' || r.players.length >= 2)
+      if (!r || r.quick || r.phase !== 'lobby' || r.players.length >= 2)
         throw Error('That room is full, expired or already playing.');
       const contestant = player(name, key, s);
       if (
@@ -461,7 +462,7 @@ export function attachGame(
       }
       const [other, v] = match;
       queue.delete(other);
-      const r = room(pack, topic);
+      const r = room(pack, topic, false, true);
       join(r, player(v.name, v.key, other));
       join(r, player(name, key, s));
       send(r, 'match_found');
@@ -476,6 +477,14 @@ export function attachGame(
       send(r);
       if (r.players.length === 2 && r.players.every((x) => x.ready && x.online))
         countdown(r);
+    });
+    action('save_result', () => {
+      const {r,p}=membership();
+      if(r.solo || r.quick || r.forfeit || r.phase!=='final' || r.history.length!==5 || p.account) throw Error('No unsaved private result.');
+      const owner=requireAccount(s);
+      if(r.players.some(other=>other.account===owner)) throw Error('Use your own account.');
+      p.account=owner;recordResult(r,p);send(r);
+      s.emit('result_saved');
     });
     action('submit_answer', ({ ids, round }) => {
       const { p, r } = membership();
@@ -526,7 +535,7 @@ export function attachGame(
       const r = rooms.get(code),
         p = r?.players.find((p) => p.token === token);
       if (!r || !p) throw Error('Your previous seat has expired.');
-      if (!r.solo) verifySeat(p, s);
+      if (r.quick || p.account) verifySeat(p, s);
       else if (
         p.account &&
         accounts?.owner(s.request.headers.cookie) !== p.account

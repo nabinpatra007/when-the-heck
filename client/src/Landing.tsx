@@ -135,7 +135,7 @@ export function Landing({
                 'buddy',
                 'Beat Your Buddy',
                 'Invite a friend to a private showdown.',
-                signedIn ? 'Play a friend' : 'Sign in to invite',
+                'Play a friend',
               ],
               [
                 'quick',

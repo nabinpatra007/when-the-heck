@@ -28,7 +28,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
   const failures: string[] = [];
   for (const p of [a, b])
     p.on('pageerror', (err) => failures.push(err.message));
-  await register(m, baseURL!);
+
   await a.goto(baseURL!);
   await a
     .getByRole('button', { name: 'Historical Events', exact: true })
@@ -38,15 +38,6 @@ test('two independent contestants finish a full match on mobile and desktop', as
   await a.getByRole('button', { name: 'Create room →' }).click();
   const room = await a.locator('.roomcode').innerText();
   await b.goto(baseURL + '/?room=' + room);
-  const gate = b.getByRole('dialog', { name: /Beat Your Buddy/ });
-  await gate.getByRole('button', { name: 'Sign up', exact: true }).click();
-  await gate
-    .getByLabel('Username', { exact: true })
-    .fill('invite_' + Date.now());
-  await gate
-    .getByLabel('Password', { exact: true })
-    .fill('test game passphrase');
-  await gate.getByRole('button', { name: 'Create account' }).click();
   await b.getByLabel('Contestant nickname').fill('Sam');
   await b.getByRole('button', { name: 'Join room →' }).click();
   await a.getByRole('button', { name: /I’m ready/ }).click();

@@ -33,6 +33,7 @@ export const schemas = {
         .refine((v) => new Set(v).size === 4),
     })
     .strict(),
+  save_result: z.object({}).strict(),
   return_to_lobby: z.object({}).strict(),
   player_ready: z.object({}).strict(),
   request_rematch: z.object({}).strict(),
@@ -92,6 +93,7 @@ export type Snapshot = {
   winner: string | null;
   forfeit: boolean;
   years: number[]; // Candidate years in ascending order, independent of the shuffled cards.
+  canSave?: boolean;
   ownOrder: string[];
   ownCorrect: boolean | null;
   ownMatched: number | null;
@@ -110,6 +112,7 @@ export type Notices =
   | 'player_disconnected';
 export type ServerEvents = Record<Notices, (s: Snapshot) => void> & {
   room_created: (v: { code: string; token: string }) => void;
+  result_saved: () => void;
   queued: () => void;
   game_error: (v: { message: string; expired?: boolean }) => void;
 };

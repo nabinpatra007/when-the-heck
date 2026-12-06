@@ -96,6 +96,7 @@ function App() {
       sessionStorage.setItem('seat', JSON.stringify(seat)),
     );
     notices.forEach((n) => socket.on(n, update));
+    socket.on('result_saved',()=>{refreshProfile();notify('Result saved.');});
     socket.on('queued', () => {
       pending(false);
       enqueue(true);
@@ -507,6 +508,7 @@ function App() {
                 {s.phase === 'results' && <Reveal s={s} />}
                 {s.phase === 'final' && (
                   <div className="final">
+                    {s.canSave && (!account ? <details><summary>Sign up to save this result and start a streak.</summary><AccountPanel open playing={false} profile={profile} sessionChanged={sessionChanged}/></details> : <button onClick={()=>socket.emit('save_result',{})}>Save this result</button>)}
                     <div className="confetti" aria-hidden="true">
                       ✦ ★ ✷ ★ ✦
                     </div>
@@ -697,7 +699,7 @@ function App() {
                     : ''}
                 </p>
               )}
-              {mode !== 'solo' && !account ? (
+              {mode === 'quick' && !account ? (
                 <>
                   <AccountPanel
                     open

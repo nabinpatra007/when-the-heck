@@ -283,19 +283,12 @@ it('queues opponents by category', async () => {
   expect(s.players.map((p) => p.name)).toEqual(['Ada', 'Cam']);
 });
 
-it('requires a session to host, join or search for a duel', async () => {
-  const guest = await client(null);
-  const owner = await client();
-  const created = next(owner, 'room_created');
-  owner.emit('create_room', { name: 'Host' });
-  const seat = await created;
-  for (const attempt of [
-    () => guest.emit('create_room', { name: 'Guest' }),
-    () => guest.emit('join_room', { name: 'Guest', code: seat.code }),
-    () => guest.emit('find_match', { name: 'Guest' }),
-  ]) {
-    const denied = next(guest, 'game_error');
-    attempt();
-    expect((await denied).message).toContain('Sign in');
-  }
+it.each([true,false])('private duel with guest host and signed-in rival %s',async(signed)=>{
+ const a=await client(null), b=await client(signed?0:null);
+ const denied=next(a,'game_error');a.emit('find_match',{name:'Guest'});expect((await denied).message).toContain('Sign in');
+ const seat=next(a,'room_created');a.emit('create_room',{name:'A'});const {code}=await seat;
+ const joined=next(b,'player_joined');b.emit('join_room',{code,name:'B'});await joined;
+ const final=next(a,'match_ended');a.emit('player_ready',{});b.emit('player_ready',{});
+ expect((await final).canSave).toBe(true);
+ expect(accounts.db.prepare('SELECT count(*) n FROM results').get()?.n).toBe(Number(signed));
 });
