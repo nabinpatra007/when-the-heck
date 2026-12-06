@@ -7,7 +7,7 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { Pack } from '../../shared/game';
 import type { Topic } from '../../shared/topics';
-import type { AccountProgress } from '../../shared/account';
+import type { AccountProgress,Ranking,Leaderboard } from '../../shared/account';
 
 const sessionAge = 30 * 86400 * 1000;
 const credentials = z
@@ -75,6 +75,21 @@ export class Accounts {
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS results_by_day ON results(user,completedDay)',
     );
+      for(const column of ['totalMs','challengeDate'])if(!this.db.prepare('PRAGMA table_info(results)').all().some(c=>c.name===column))this.db.exec('ALTER TABLE results ADD COLUMN '+column+' INTEGER');
+  }
+  leaderboard(user:number,pack:Pack,period:'daily'|'weekly',now=Date.now()):Leaderboard{
+   const today=Math.floor(now/86400000);
+   const start=period==='daily'?today:today-(today+3)%7;
+   const eligible=period==='daily'?"kind='daily'":"kind IN ('daily','solo')";
+   const rows=this.db.prepare(`WITH eligible AS (
+    SELECT user,score,totalMs AS ms,ROW_NUMBER() OVER(PARTITION BY user ORDER BY score DESC,totalMs IS NULL,totalMs,rowid) AS pick
+    FROM results WHERE pack=? AND COALESCE(challengeDate,completedDay) BETWEEN ? AND ? AND ${eligible}),
+    ranked AS (SELECT user,score,ms,RANK() OVER(ORDER BY score DESC,ms IS NULL,ms) AS rank FROM eligible WHERE pick=1),
+    listed AS (SELECT ranked.*,users.username,ROW_NUMBER() OVER(ORDER BY rank,users.username) AS pos FROM ranked JOIN users ON users.id=user)
+    SELECT username,score,ms,rank,pos,user FROM listed WHERE pos<=20 OR user=? ORDER BY pos`).all(pack,start,today,user);
+   const view=(r:typeof rows[number]):Ranking=>({rank:Number(r.rank),score:Number(r.score),ms:r.ms===null?null:Number(r.ms),username:String(r.username)});
+   const own=rows.find(r=>r.user===user);
+   return {top:rows.filter(r=>Number(r.pos)<=20).map(view),own:own?view(own):null};
   }
   owner(cookie?: string) {
     const row = this.db
@@ -129,10 +144,11 @@ export class Accounts {
     score: number,
     won: boolean,
     kind = solo ? 'solo' : 'duel',
+    totalMs:number|null=null, challengeDate:number|null=null,
   ) {
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won,completedDay,kind) VALUES(?,?,?,?,?,?,?,?,?)',
+        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won,completedDay,kind,totalMs,challengeDate) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
       )
       .run(
         run,
@@ -143,7 +159,7 @@ export class Accounts {
         score,
         Number(won),
         Math.floor(Date.now() / 86400000),
-        kind,
+        kind,totalMs,challengeDate,
       );
   }
 }
@@ -153,6 +169,13 @@ export function accountRoutes(store: Accounts | null) {
   api.use((_req, res, next) => {
     res.set('Cache-Control', 'no-store');
     next();
+  });
+  api.get('/leaderboard',(req,res)=>{
+   const id=store?.owner(req.headers.cookie);
+   if(!store||!id){res.status(401).json({error:'Sign in to see the leaderboard.'});return;}
+   const {pack,period}=req.query;
+   if((pack!=='india'&&pack!=='world')||(period!=='daily'&&period!=='weekly')){res.status(400).json({error:'Choose a region and period.'});return;}
+   res.json(store.leaderboard(id,pack,period));
   });
   api.get('/', (req, res) => {
     const id = store?.owner(req.headers.cookie);

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { AccountStatus } from '../../shared/account';
+import type { AccountStatus, Leaderboard } from '../../shared/account';
 import { packNames } from './Landing';
 import { topicNames } from '../../shared/topics';
 
@@ -104,6 +104,7 @@ export function AccountPanel({
               Finish a solo run or duel to count the day. Days reset at midnight
               UTC.
             </small>
+            <Rankings/>
             {account.bests.length > 0 && (
               <details>
                 <summary>Personal bests by topic</summary>
@@ -202,4 +203,17 @@ export function AccountPanel({
       )}
     </section>
   );
+}
+
+function Rankings(){
+ const [open,toggle]=useState(false),[pack,region]=useState('world'),[period,range]=useState('daily'),[board,show]=useState<Leaderboard|null>(null),[error,fail]=useState(false);
+ useEffect(()=>{if(!open)return;const controller=new AbortController();show(null);fail(false);
+ fetch('/api/account/leaderboard?pack='+pack+'&period='+period,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(!controller.signal.aborted)show(data);}).catch(()=>{if(!controller.signal.aborted)fail(true);});
+ return ()=>controller.abort();},[open,pack,period]);
+ return <details onToggle={e=>toggle(e.currentTarget.open)}><summary>Leaderboards</summary>
+ <select value={pack} aria-label="Leaderboard region" onChange={e=>region(e.target.value)}><option value="world">Rest of the World</option><option value="india">India</option></select>
+ <select value={period} aria-label="Leaderboard period" onChange={e=>range(e.target.value)}><option value="daily">Daily Challenge</option><option value="weekly">Weekly bests</option></select>
+ {error && <p>Rankings unavailable.</p>}
+ {board && <><p>{board.own?'Your rank: #'+board.own.rank:'Complete a qualifying game to rank.'}</p><ol>{board.top.map(r=><li key={r.username} value={r.rank}>{r.username} · {r.score}/20</li>)}</ol></>}
+ </details>
 }

@@ -15,3 +15,11 @@ export type AccountStatus = {
   available: boolean;
   account: AccountProgress | null;
 };
+
+export type Ranking = {
+  rank: number;
+  username: string;
+  score: number;
+  ms: number | null;
+};
+export type Leaderboard = { top: Ranking[]; own: Ranking | null };

@@ -222,6 +222,7 @@ export function attachGame(
             : points,
           !r.ghost && winner === p.id,
           r.daily?'daily':r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
+          r.history.reduce((ms,h)=>ms+(h.results.find(v=>v.id===p.id)?.time??timing.play),0),r.daily?r.daily.day-1+Date.UTC(2025,0,1)/86400000:null,
         );
       } catch {
         if (retry) setTimeout(() => save(false), 1000).unref();
