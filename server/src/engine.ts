@@ -63,8 +63,9 @@ export function score(
   cards: EventRecord[],
   round: number,
   solo = false,
+  playMs = 40000,
 ): Result[] {
-  const results = ids.map((id) => {
+  const results: Result[] = ids.map((id) => {
     const entry = entries.get(id);
     return {
       id,
@@ -75,8 +76,11 @@ export function score(
     };
   });
   if (solo) {
-    for (const result of results)
+    for (const result of results) {
       result.points = matchedYears(result.order, cards);
+      if (result.correct && result.time !== null)
+        result.speedRating = Math.round(100 * Math.max(0, Math.min(1, 1 - result.time / playMs)));
+    }
     return results;
   }
   const first = Math.min(

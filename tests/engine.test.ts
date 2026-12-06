@@ -96,3 +96,10 @@ it('avoids the last forty cards across twenty games and falls back in a small po
     4,
   );
 });
+it('rates time remaining only on perfect solo rounds',()=>{
+  for(const [time,rating] of [[0,100],[10000,75],[40000,0]]) {
+    const entry=score(['a'],new Map([['a',{ids,time}]]),cards,1,true)[0];
+    expect(entry.points).toBe(4);expect(entry.speedRating).toBe(rating);
+  }
+  expect(score(['a'],new Map(),cards,1,true)[0].speedRating).toBeUndefined();
+});

@@ -311,7 +311,7 @@ export function Reveal({ s }: { s: Snapshot }) {
                   : r.time === null
                     ? 'Time expired'
                     : '× Incorrect'}{' '}
-              · +{r.points} pts
+              · +{r.points} pts {r.speedRating !== undefined && <small>Speed {r.speedRating}/100</small>}
             </span>
             <small>
               {r.time === null ? '—' : (r.time / 1000).toFixed(2) + ' s'}

@@ -119,3 +119,5 @@ The browser tests launch a temporary production server on port 4317. On Linux CI
 To scale beyond one server, centralize authoritative room state, queue pairing, reconnect ownership and deadline scheduling in a shared store with atomic updates. Add a Redis Socket.IO adapter for cross-instance delivery and configure sticky routing if retaining HTTP polling. PostgreSQL can hold event revisions, accounts and match history. The current client projection and scoring functions can continue to serve those features.
 
 Daily Challenge deals one shared five-round set each UTC day, alternating regions. A signed-in attempt is consumed at game start. Guests can practice. Daily scores range from zero to twenty.
+
+A perfect solo round also shows a speed rating from 0 to 100, the percentage of the server's play window remaining at lock-in. The maximum solo score is still 20.

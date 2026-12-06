@@ -63,6 +63,7 @@ export type Person = {
   locked: boolean;
 };
 export type Result = {
+  speedRating?: number;
   id: string;
   points: number;
   correct: boolean;

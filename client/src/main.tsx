@@ -599,7 +599,7 @@ function App() {
                                 : h.round}
                             </td>
                             {h.results.map((r) => (
-                              <td key={r.id}>{r.points}</td>
+                              <td key={r.id}>{r.points}{r.speedRating !== undefined && <small> · Speed {r.speedRating}/100</small>}</td>
                             ))}
                           </tr>
                         ))}

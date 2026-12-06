@@ -247,6 +247,7 @@ export function attachGame(
       r.cards,
       r.round,
       r.solo,
+      timing.play,
     );
     for (const result of results) {
       const cards = r.cards as (EventRecord & { bankId: string })[];
