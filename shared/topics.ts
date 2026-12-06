@@ -4,6 +4,8 @@ export const topics = [
   'history',
   'geography',
   'science',
+  'cinema',
+  'cricket',
 ] as const;
 export type Topic = (typeof topics)[number];
 export const topicNames: Record<Topic, string> = {
@@ -11,5 +13,7 @@ export const topicNames: Record<Topic, string> = {
   sports: 'Sports',
   history: 'Historical Events',
   geography: 'Geography',
+  cinema: 'Cinema & Music',
+  cricket: 'Cricket',
   science: 'Science & Tech',
 };

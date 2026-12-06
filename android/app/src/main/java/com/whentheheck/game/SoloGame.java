@@ -26,13 +26,17 @@ final class SoloGame implements Serializable {
   long deadline;
 
   SoloGame(InputStream source, String pack, Random random) throws IOException {
+    this(source,pack,"random",random);
+  }
+
+  SoloGame(InputStream source, String pack, String topic, Random random) throws IOException {
     this.pack = pack;
     List<Event> available = new ArrayList<>();
     try (BufferedReader reader = new BufferedReader(new InputStreamReader(source, "UTF-8"))) {
       String line;
       while ((line = reader.readLine()) != null) {
-        String[] fields = line.split("\t", 3);
-        if (pack.equals(fields[0]))
+        String[] fields = line.split("\t", 4);
+        if (pack.equals(fields[0]) && (topic.equals("random") || (fields.length == 4 && fields[3].equals(topic))))
           available.add(new Event(fields[2], Integer.parseInt(fields[1])));
       }
     }

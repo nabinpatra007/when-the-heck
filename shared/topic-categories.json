@@ -1,6 +1,7 @@
 {
   "sports": [
-    "Sports"
+    "Sports",
+    "Cricket"
   ],
   "history": [
     "Indian history",
@@ -15,5 +16,14 @@
     "Technology",
     "Inventions",
     "Internet history"
+  ],
+  "cinema": [
+    "Cinema",
+    "Music",
+    "Pop culture",
+    "Art and literature"
+  ],
+  "cricket": [
+    "Cricket"
   ]
 }

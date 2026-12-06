@@ -41,3 +41,5 @@ Player-facing topics group these editorial categories in `server/src/topics.ts`.
 | World | Geography | 34 / 27 | 80 / 65 |
 | India | Science | 25 / 24 | 80 / 79 |
 | World | Science | 83 / 60 | 87 / 62 |
+
+Cricket has 80 cards in each pack, spanning at least 76 different years. Cricket also contributes to Sports. Cinema & Music includes film, music, literature and popular culture. Its India pool contains 80 cards across 60 years and the World pool contains 113 across 88 years. Android ships separate offline topic hands.

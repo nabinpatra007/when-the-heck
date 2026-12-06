@@ -11,6 +11,7 @@ const categories = new Set([
   'Inventions',
   'Business and brands',
   'Sports',
+  'Cricket',
   'Cinema',
   'Music',
   'Pop culture',

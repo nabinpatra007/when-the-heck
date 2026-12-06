@@ -26,6 +26,7 @@ public final class GameActivity extends Activity {
   private final Handler clock = new Handler(Looper.getMainLooper());
   private final int[] choices = new int[4];
   private final TextView[] chips = new TextView[4], slots = new TextView[4];
+  private String topic;
   private String pack, page = "home", waitMessage = "", lastVerdict = "";
   private final ArrayDeque<int[]> undoStack = new ArrayDeque<>();
   private TextView undo, reset;
@@ -54,6 +55,7 @@ public final class GameActivity extends Activity {
   public void onCreate(Bundle state) {
     super.onCreate(state);
     prefs = getSharedPreferences("native-game", MODE_PRIVATE);
+    topic = prefs.getString("topic", "random");
     pack = prefs.getString("pack", "india");
     muted = prefs.getBoolean("muted", false);
     fxMuted = prefs.getBoolean("fxMuted", false);
@@ -306,7 +308,7 @@ public final class GameActivity extends Activity {
   }
 
   private int best() {
-    return prefs.getInt("best_" + pack, 0);
+    return prefs.getInt("best_" + pack + (topic.equals("random") ? "" : "_" + topic), 0);
   }
 
   private void home() {
@@ -355,6 +357,16 @@ public final class GameActivity extends Activity {
       choice.setSelected(active);
       half(packs, choice, id.equals("india") ? 0 : 8);
     }
+    String[] topicIds = {"random", "cinema", "cricket"};
+    String[] topicNames = {"Random", "Cinema & Music", "Cricket"};
+    int selectedTopic = Math.max(0, Arrays.asList(topicIds).indexOf(topic));
+    block(body, button("Topic · " + topicNames[selectedTopic], WHITE, () ->
+        new AlertDialog.Builder(this).setTitle("Choose a topic")
+            .setSingleChoiceItems(topicNames, selectedTopic, (dialog, which) -> {
+              topic = topicIds[which];
+              prefs.edit().putString("topic", topic).apply();
+              dialog.dismiss(); home();
+            }).show()), 8);
     modeCard(
         R.drawable.buddy,
         0xfff19979,
@@ -433,7 +445,7 @@ public final class GameActivity extends Activity {
 
   private void startSolo() {
     try {
-      solo = new SoloGame(getAssets().open("offline.tsv"), pack, new Random());
+      solo = new SoloGame(getAssets().open(topic.equals("random") ? "offline.tsv" : "offline-topics.tsv"), pack, topic, new Random());
     } catch (IOException error) {
       toast("Couldn’t read the offline questions.");
       return;
@@ -921,7 +933,7 @@ public final class GameActivity extends Activity {
     prefs.edit().putString("nickname", name).apply();
     JSONObject payload =
         code == null
-            ? RoomConnection.data("name", name, "pack", pack)
+            ? RoomConnection.data("name", name, "pack", pack, "topic", topic)
             : RoomConnection.data("name", name, "code", invite);
     openConnection(command, payload, "", "");
   }
@@ -1151,7 +1163,7 @@ public final class GameActivity extends Activity {
       } else if (solo.phase.equals("playing")) finishSoloRound(false);
       else if (solo.round == 4) {
         solo.phase = "final";
-        prefs.edit().putInt("best_" + solo.pack, Math.max(best(), solo.score)).apply();
+        prefs.edit().putInt("best_" + solo.pack + (topic.equals("random") ? "" : "_" + topic), Math.max(best(), solo.score)).apply();
         renderSolo();
       } else {
         solo.round++;
