@@ -283,12 +283,62 @@ it('queues opponents by category', async () => {
   expect(s.players.map((p) => p.name)).toEqual(['Ada', 'Cam']);
 });
 
-it.each([true,false])('private duel with guest host and signed-in rival %s',async(signed)=>{
- const a=await client(null), b=await client(signed?0:null);
- const denied=next(a,'game_error');a.emit('find_match',{name:'Guest'});expect((await denied).message).toContain('Sign in');
- const seat=next(a,'room_created');a.emit('create_room',{name:'A'});const {code}=await seat;
- const joined=next(b,'player_joined');b.emit('join_room',{code,name:'B'});await joined;
- const final=next(a,'match_ended');a.emit('player_ready',{});b.emit('player_ready',{});
- expect((await final).canSave).toBe(true);
- expect(accounts.db.prepare('SELECT count(*) n FROM results').get()?.n).toBe(Number(signed));
-});
+it.each([true, false])(
+  'private duel with guest host and signed-in rival %s',
+  async (signed) => {
+    const a = await client(null),
+      b = await client(signed ? 0 : null);
+    const denied = next(a, 'game_error');
+    a.emit('find_match', { name: 'Guest' });
+    expect((await denied).message).toContain('Sign in');
+    const seat = next(a, 'room_created');
+    a.emit('create_room', { name: 'A' });
+    const { code } = await seat;
+    const joined = next(b, 'player_joined');
+    b.emit('join_room', { code, name: 'B' });
+    await joined;
+    const final = next(a, 'match_ended');
+    a.emit('player_ready', {});
+    b.emit('player_ready', {});
+    expect((await final).canSave).toBe(true);
+    expect(accounts.db.prepare('SELECT count(*) n FROM results').get()?.n).toBe(
+      Number(signed),
+    );
+  },
+);
+
+it('falls back to a private server-driven practice rival without granting duel wins', async () => {
+  const a = await client();
+  const oldMin = process.env.GHOST_MIN_WAIT_MS,
+    oldMax = process.env.GHOST_MAX_WAIT_MS;
+  process.env.GHOST_MIN_WAIT_MS = '2';
+  process.env.GHOST_MAX_WAIT_MS = '3';
+  try {
+    const found = next(a, 'match_found');
+    a.emit('find_match', { name: 'Ace' });
+    const lobby = await found;
+    expect(lobby.players).toHaveLength(2);
+    expect(lobby.cards).toHaveLength(0);
+    const final = next(a, 'match_ended');
+    a.on('round_started', (s) => {
+      expect(Object.keys(s.cards[0]).sort()).toEqual(['id', 'title']);
+      expect(JSON.stringify(s)).not.toContain('bankId');
+      a.emit('submit_answer', {
+        round: s.round,
+        ids: s.cards.map((c) => c.id),
+      });
+    });
+    a.emit('player_ready', {});
+    expect((await final).practiceRival).toBe(true);
+    expect(accounts.progress(1)).toMatchObject({
+      duels: 0,
+      wins: 0,
+      soloRuns: 1,
+    });
+  } finally {
+    if (oldMin === undefined) delete process.env.GHOST_MIN_WAIT_MS;
+    else process.env.GHOST_MIN_WAIT_MS = oldMin;
+    if (oldMax === undefined) delete process.env.GHOST_MAX_WAIT_MS;
+    else process.env.GHOST_MAX_WAIT_MS = oldMax;
+  }
+}, 12000);

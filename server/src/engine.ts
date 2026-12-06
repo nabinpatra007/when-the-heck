@@ -9,12 +9,18 @@ export function shuffle<T>(items: T[]): T[] {
   return out;
 }
 // Sample candidate hands, then choose a span suited to this round.
-export function draw(pool: EventRecord[], used: Set<string>, round: number, recent: ReadonlySet<string>=new Set()) {
+export function draw(
+  pool: EventRecord[],
+  used: Set<string>,
+  round: number,
+  recent: ReadonlySet<string> = new Set(),
+) {
   const available = pool.filter(
     (e) => e.verificationStatus === 'verified' && !used.has(e.id),
   );
-  const fresh=available.filter(e=>!recent.has(e.id));
-  const candidates=new Set(fresh.map(e=>e.year)).size>=4?fresh:available;
+  const fresh = available.filter((e) => !recent.has(e.id));
+  const candidates =
+    new Set(fresh.map((e) => e.year)).size >= 4 ? fresh : available;
   let best: EventRecord[] = [],
     cost = Infinity;
   for (let i = 0; i < 100; i++) {
@@ -27,7 +33,8 @@ export function draw(pool: EventRecord[], used: Set<string>, round: number, rece
     const years = hand.map((x) => x.year),
       span = Math.max(...years) - Math.min(...years);
     const penalty =
-      hand.filter(c=>recent.has(c.id)).length*100+Math.abs(Math.log((span + 1) / [300, 140, 70, 35, 12][round - 1])) +
+      hand.filter((c) => recent.has(c.id)).length * 100 +
+      Math.abs(Math.log((span + 1) / [300, 140, 70, 35, 12][round - 1])) +
       hand.filter((e) => round <= 2 && e.difficulty === 'hard').length * 0.8 +
       (4 - new Set(hand.map((x) => x.category)).size) * 0.1;
     if (penalty < cost) {
@@ -39,7 +46,7 @@ export function draw(pool: EventRecord[], used: Set<string>, round: number, rece
   let ordered = shuffle(best);
   while (ordered.every((e, i) => i === 0 || ordered[i - 1].year < e.year))
     ordered = shuffle(best);
-  return ordered.map((e) => ({ ...e, bankId:e.id,id: randomUUID() }));
+  return ordered.map((e) => ({ ...e, bankId: e.id, id: randomUUID() }));
 }
 export type Entry = { ids: string[]; time: number };
 export function matchedYears(ids: string[], cards: EventRecord[]) {

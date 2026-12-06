@@ -1,4 +1,4 @@
-import {allowsOrigin,secureCookies} from './origins';
+import { allowsOrigin, secureCookies } from './origins';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
@@ -61,6 +61,15 @@ export class Accounts {
         .some((column) => column.name === 'completedDay')
     )
       this.db.exec('ALTER TABLE results ADD COLUMN completedDay INTEGER');
+    if (
+      !this.db
+        .prepare('PRAGMA table_info(results)')
+        .all()
+        .some((c) => c.name === 'kind')
+    )
+      this.db.exec(
+        "ALTER TABLE results ADD COLUMN kind TEXT; UPDATE results SET kind=CASE WHEN solo=1 THEN 'solo' ELSE 'duel' END",
+      );
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS results_by_day ON results(user,completedDay)',
     );
@@ -117,10 +126,11 @@ export class Accounts {
     solo: boolean,
     score: number,
     won: boolean,
+    kind = solo ? 'solo' : 'duel',
   ) {
     this.db
       .prepare(
-        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won,completedDay) VALUES(?,?,?,?,?,?,?,?)',
+        'INSERT OR IGNORE INTO results(run,user,pack,topic,solo,score,won,completedDay,kind) VALUES(?,?,?,?,?,?,?,?,?)',
       )
       .run(
         run,
@@ -131,6 +141,7 @@ export class Accounts {
         score,
         Number(won),
         Math.floor(Date.now() / 86400000),
+        kind,
       );
   }
 }
@@ -159,7 +170,7 @@ export function accountRoutes(store: Accounts | null) {
       const origin = req.get('origin');
       if (
         !req.is('application/json') ||
-        !allowsOrigin(origin,req.get('host'))
+        !allowsOrigin(origin, req.get('host'))
       ) {
         res
           .status(403)
@@ -178,7 +189,7 @@ export function accountRoutes(store: Accounts | null) {
     httpOnly: true,
     sameSite: 'lax' as const,
     path: '/',
-    secure:secureCookies(),
+    secure: secureCookies(),
   };
   api.post('/logout', (req, res) => {
     store!.db

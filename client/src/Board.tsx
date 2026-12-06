@@ -283,9 +283,18 @@ export function Reveal({ s }: { s: Snapshot }) {
             key={c.id}
           >
             <b>{c.year < 0 ? Math.abs(c.year) + ' BCE' : c.year}</b> {c.title}
-            {h.results.map(result=>{
-              const chosen=h.cards[result.order.indexOf(c.id)]?.year;
-              return <small className="placement" key={result.id}>{result.id===s.you?'You':'Rival'} · {chosen===undefined?'No placement':(chosen===c.year?'✓ Correct':'× Incorrect')+' · '+(chosen<0?Math.abs(chosen)+' BCE':chosen)}</small>
+            {h.results.map((result) => {
+              const chosen = h.cards[result.order.indexOf(c.id)]?.year;
+              return (
+                <small className="placement" key={result.id}>
+                  {result.id === s.you ? 'You' : 'Rival'} ·{' '}
+                  {chosen === undefined
+                    ? 'No placement'
+                    : (chosen === c.year ? '✓ Correct' : '× Incorrect') +
+                      ' · ' +
+                      (chosen < 0 ? Math.abs(chosen) + ' BCE' : chosen)}
+                </small>
+              );
             })}
           </li>
         ))}

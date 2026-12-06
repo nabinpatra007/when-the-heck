@@ -68,6 +68,9 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | PORT | 3000 | HTTP and Socket.IO listener on all interfaces. Railway supplies this automatically. |
 | CANONICAL_REDIRECT | false | Redirect page requests to the first public origin when enabled. |
 | PUBLIC_ORIGIN | Incoming request host | Comma-separated allowed origins, canonical first. Use https://whentheheck.online,https://when-the-heck-production.up.railway.app for both hosts. |
+| GHOST_ENABLED | true | Allow a practice rival when Quick Clash cannot find a human. |
+| GHOST_MIN_WAIT_MS / GHOST_MAX_WAIT_MS | 8000 / 20000 | Bounds of the random human-only search window. |
+| GHOST_DISCLOSURE | after_match | Show the practice-rival notice on completion. Set to none to omit. |
 | ROUND_MS | 40000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 40000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
 

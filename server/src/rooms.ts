@@ -1,4 +1,4 @@
-import {allowsOrigin,secureCookies} from './origins';
+import { allowsOrigin, secureCookies } from './origins';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
 import { Server, type Socket } from 'socket.io';
@@ -16,6 +16,16 @@ import {
 } from '../../shared/game';
 import type { Topic } from '../../shared/topics';
 import type { Accounts } from './accounts';
+import {
+  chooseGhost,
+  ghostAnswer,
+  initReplayStore,
+  practiceEnabled,
+  remember,
+  searchDelay,
+  type Ghost,
+  type Trace,
+} from './ghost';
 import { topicPool } from './topics';
 import { draw, score, champion, matchedYears, type Entry } from './engine';
 
@@ -41,13 +51,16 @@ type Room = {
   timer?: NodeJS.Timeout;
   solo: boolean;
   quick: boolean;
+  ghost?: Ghost;
+  ghostTimer?: NodeJS.Timeout;
+  traces: Map<string, Trace[]>;
   pack: Pack;
   topic: Topic;
   pool: EventRecord[];
   winner: string | null;
   forfeit: boolean;
   created: number;
-  previousBest:number;
+  previousBest: number;
   runId: string;
 };
 export function attachGame(
@@ -56,15 +69,19 @@ export function attachGame(
   timing = { play: 40000, count: 3000, reveal: 5000, grace: 30000 },
   accounts: Accounts | null = null,
 ) {
+  if (accounts) initReplayStore(accounts);
+  const waits = new Map<Peer, NodeJS.Timeout>();
+  function unqueue(peer: Peer) {
+    clearTimeout(waits.get(peer));
+    waits.delete(peer);
+    queue.delete(peer);
+  }
   const io = new Server<Commands, ServerEvents>(http, {
     maxHttpBufferSize: 4096,
     allowRequest: (req, cb) => {
       const origin = req.headers.origin;
       try {
-        cb(
-          null,
-          allowsOrigin(origin,req.headers.host),
-        );
+        cb(null, allowsOrigin(origin, req.headers.host));
       } catch {
         cb(null, false);
       }
@@ -85,7 +102,7 @@ export function attachGame(
       `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secureCookies() ? '; Secure' : ''}`,
     ];
   });
-  const recentlyDealt=new Map<string,string[]>();
+  const recentlyDealt = new Map<string, string[]>();
   const rooms = new Map<string, Room>(),
     members = new Map<string, Room>(),
     queue = new Map<
@@ -105,12 +122,14 @@ export function attachGame(
   function verifyDuel(r: Room) {
     if (!r.solo)
       for (const p of r.players) {
+        if (r.ghost && p === r.players[1]) continue;
         if (!p.socket) throw Error('Both players must be connected.');
         if (r.quick || p.account) verifySeat(p, p.socket);
       }
   }
   function clean(r: Room) {
     clearTimeout(r.timer);
+    clearTimeout(r.ghostTimer);
     for (const p of r.players) {
       clearTimeout(p.grace);
       if (p.socket) members.delete(p.socket.id);
@@ -155,8 +174,19 @@ export function attachGame(
             r.phase === 'playing'
               ? r.cards.map((card) => card.year).sort((a, b) => a - b)
               : [],
-          ...(r.solo && r.phase==='final'?{previousBest:r.previousBest,resultId:r.runId}:{}),
-          canSave: !r.quick && !r.solo && r.phase==='final' && !r.forfeit && !p.account,
+          ...(r.solo && r.phase === 'final'
+            ? { previousBest: r.previousBest, resultId: r.runId }
+            : {}),
+          practiceRival:
+            r.phase === 'final' &&
+            !!r.ghost &&
+            process.env.GHOST_DISCLOSURE !== 'none',
+          canSave:
+            !r.quick &&
+            !r.solo &&
+            r.phase === 'final' &&
+            !r.forfeit &&
+            !p.account,
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect: matched === null ? null : matched === 4,
           ownMatched: matched,
@@ -176,9 +206,19 @@ export function attachGame(
           account,
           pack,
           topic,
-          solo,
-          points,
-          winner === p.id,
+          solo || !!r.ghost,
+          r.ghost
+            ? r.history.reduce(
+                (n, h) =>
+                  n +
+                  h.results
+                    .find((v) => v.id === p.id)!
+                    .order.filter((id, i) => id === h.cards[i].id).length,
+                0,
+              )
+            : points,
+          !r.ghost && winner === p.id,
+          r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
         );
       } catch {
         if (retry) setTimeout(() => save(false), 1000).unref();
@@ -204,6 +244,22 @@ export function attachGame(
       r.round,
       r.solo,
     );
+    for (const result of results) {
+      const cards = r.cards as (EventRecord & { bankId: string })[];
+      const sorted = [...cards].sort((a, b) => a.year - b.year);
+      const correctSlots = cards.map(
+        (c) => result.order[sorted.indexOf(c)] === c.id,
+      );
+      const trace = r.traces.get(result.id) ?? [];
+      trace.push({
+        cards: cards.map((c) => c.bankId),
+        order: result.order.map((id) => cards.findIndex((c) => c.id === id)),
+        ms: result.time,
+        hits: correctSlots.filter(Boolean).length,
+        correctSlots,
+      });
+      r.traces.set(result.id, trace);
+    }
     results.forEach((v) => {
       r.players.find((p) => p.id === v.id)!.score += v.points;
     });
@@ -236,6 +292,24 @@ export function attachGame(
             );
         r.players.forEach((p) => (p.ready = false));
         r.players.forEach((p) => recordResult(r, p));
+        if (accounts)
+          for (const p of r.players)
+            if (p.socket || !r.ghost || p === r.players[0])
+              remember(
+                accounts,
+                r.pack,
+                r.topic,
+                r.traces.get(p.id) ?? [],
+                p.account,
+                r.runId,
+                !r.ghost,
+              );
+        if (r.ghost)
+          console.info('ghost_match', {
+            tier: r.ghost.tier,
+            replay: !!r.ghost.replay,
+            ghostWon: r.winner === r.players[1].id,
+          });
         send(r, 'match_ended');
       } else countdown(r);
     }, timing.reveal);
@@ -257,23 +331,44 @@ export function attachGame(
   function countdown(r: Room) {
     if (r.round === 0) {
       r.runId = randomUUID();
+      r.traces.clear();
       if (r.solo)
         r.players[0].account =
           accounts?.owner(r.players[0].socket?.request.headers.cookie) ?? null;
       else verifyDuel(r);
-      r.previousBest=r.solo && r.players[0].account && accounts ? accounts.progress(r.players[0].account).bests.find(b=>b.pack===r.pack && b.topic===r.topic)?.score??0 : 0;
+      r.previousBest =
+        r.solo && r.players[0].account && accounts
+          ? (accounts
+              .progress(r.players[0].account)
+              .bests.find((b) => b.pack === r.pack && b.topic === r.topic)
+              ?.score ?? 0)
+          : 0;
     }
     r.round++;
     r.entries.clear();
-    const keys=r.players.map(p=>p.account?'user:'+p.account:'device:'+p.key);
-    const recent=new Set(keys.flatMap(k=>recentlyDealt.get(k)??[]));
-    const chosen=draw(r.pool,r.used,r.round,recent);
-    r.cards=chosen;
-    for(const key of keys){
-      const previous=recentlyDealt.get(key)??[]; recentlyDealt.delete(key);
-      recentlyDealt.set(key,[...previous,...chosen.map(c=>c.bankId)].slice(-40));
+    const keys = r.players.map((p) =>
+      p.account ? 'user:' + p.account : 'device:' + p.key,
+    );
+    const recent = new Set(keys.flatMap((k) => recentlyDealt.get(k) ?? []));
+    const replay = r.ghost?.replay?.[r.round - 1];
+    const chosen = replay
+      ? replay.cards.map((id) => ({
+          ...r.pool.find((c) => c.id === id)!,
+          bankId: id,
+          id: randomUUID(),
+        }))
+      : draw(r.pool, r.used, r.round, recent);
+    r.cards = chosen;
+    for (const key of keys) {
+      const previous = recentlyDealt.get(key) ?? [];
+      recentlyDealt.delete(key);
+      recentlyDealt.set(
+        key,
+        [...previous, ...chosen.map((c) => c.bankId)].slice(-40),
+      );
     }
-    if(recentlyDealt.size>10000)recentlyDealt.delete(recentlyDealt.keys().next().value!);
+    if (recentlyDealt.size > 10000)
+      recentlyDealt.delete(recentlyDealt.keys().next().value!);
     r.phase = 'countdown';
     r.start = Date.now() + timing.count;
     r.deadline = r.start + timing.play;
@@ -281,6 +376,21 @@ export function attachGame(
     r.timer = setTimeout(() => {
       r.phase = 'playing';
       send(r, 'round_started');
+      if (r.ghost) {
+        const answer = ghostAnswer(
+          r.ghost,
+          r.round,
+          r.cards as (EventRecord & { bankId: string })[],
+        );
+        if (answer)
+          r.ghostTimer = setTimeout(
+            () => {
+              if (r.phase === 'playing' && Date.now() < r.deadline)
+                accept(r, r.players[1], answer.ids);
+            },
+            Math.min(timing.play - 1, (answer.ms * timing.play) / 40000),
+          );
+      }
       r.timer = setTimeout(
         () => finishRound(r),
         Math.max(0, r.deadline - Date.now()),
@@ -321,6 +431,7 @@ export function attachGame(
       code,
       pack,
       topic,
+      traces: new Map(),
       quick,
       pool: topicPool(bank, pack, topic),
       solo,
@@ -336,7 +447,8 @@ export function attachGame(
       winner: null,
       forfeit: false,
       created: Date.now(),
-      previousBest:0, runId: '',
+      previousBest: 0,
+      runId: '',
     };
     rooms.set(code, r);
     return r;
@@ -344,7 +456,7 @@ export function attachGame(
   function depart(r: Room, p: Player) {
     clearTimeout(p.grace);
     if (p.socket) members.delete(p.socket.id);
-    if (r.solo) {
+    if (r.solo || r.ghost) {
       clean(r);
       return;
     }
@@ -370,7 +482,7 @@ export function attachGame(
     for (const [k, v] of rate) if (v.end < now) rate.delete(k);
     for (const [socket, entry] of queue)
       if (now - entry.joined > 600000) {
-        queue.delete(socket);
+        unqueue(socket);
         socket.emit('game_error', {
           message: 'Search expired. You can start a fresh search.',
         });
@@ -468,17 +580,63 @@ export function attachGame(
       if (!match) {
         queue.set(s, { name, key, pack, topic, joined: Date.now() });
         s.emit('queued');
+        if (accounts && practiceEnabled())
+          waits.set(
+            s,
+            setTimeout(() => {
+              if (!queue.has(s)) return;
+              unqueue(s);
+              if (accounts.owner(s.request.headers.cookie) !== account) {
+                s.emit('game_error', { message: 'Sign in again to search.' });
+                return;
+              }
+              const r = room(pack, topic, false, true);
+              r.ghost = chooseGhost(accounts, pack, topic, account, r.pool);
+              join(r, player(name, key, s));
+              const bot: Player = {
+                id: randomUUID(),
+                name: r.ghost.name,
+                key: randomUUID(),
+                account: null,
+                token: '',
+                ready: false,
+                online: true,
+                score: 0,
+                locked: false,
+              };
+              join(r, bot);
+              send(r, 'match_found');
+              r.ghostTimer = setTimeout(
+                () => {
+                  bot.ready = true;
+                  send(r);
+                  if (
+                    r.phase === 'lobby' &&
+                    r.players[0].ready &&
+                    r.players[0].online
+                  ) {
+                    try {
+                      countdown(r);
+                    } catch {
+                      depart(r, r.players[0]);
+                    }
+                  }
+                },
+                randomInt(1000, 4001),
+              );
+            }, searchDelay()),
+          );
         return;
       }
       const [other, v] = match;
-      queue.delete(other);
+      unqueue(other);
       const r = room(pack, topic, false, true);
       join(r, player(v.name, v.key, other));
       join(r, player(name, key, s));
       send(r, 'match_found');
     });
     action('cancel_matchmaking', () => {
-      queue.delete(s);
+      unqueue(s);
     });
     action('player_ready', () => {
       const { p, r } = membership();
@@ -489,11 +647,22 @@ export function attachGame(
         countdown(r);
     });
     action('save_result', () => {
-      const {r,p}=membership();
-      if(r.solo || r.quick || r.forfeit || r.phase!=='final' || r.history.length!==5 || p.account) throw Error('No unsaved private result.');
-      const owner=requireAccount(s);
-      if(r.players.some(other=>other.account===owner)) throw Error('Use your own account.');
-      p.account=owner;recordResult(r,p);send(r);
+      const { r, p } = membership();
+      if (
+        r.solo ||
+        r.quick ||
+        r.forfeit ||
+        r.phase !== 'final' ||
+        r.history.length !== 5 ||
+        p.account
+      )
+        throw Error('No unsaved private result.');
+      const owner = requireAccount(s);
+      if (r.players.some((other) => other.account === owner))
+        throw Error('Use your own account.');
+      p.account = owner;
+      recordResult(r, p);
+      send(r);
       s.emit('result_saved');
     });
     action('submit_answer', ({ ids, round }) => {
@@ -506,6 +675,11 @@ export function attachGame(
       if (r.phase !== 'final' || r.players.some((x) => !x.online))
         throw Error('Both players must be here for a rematch.');
       verifyDuel(r);
+      if (r.ghost && accounts && p.account) {
+        r.players[1].ready = true;
+        r.ghost = chooseGhost(accounts, r.pack, r.topic, p.account, r.pool);
+        r.players[1].name = r.ghost.name;
+      }
       p.ready = true;
       if (r.players.every((x) => x.ready)) {
         r.history = [];
@@ -536,7 +710,7 @@ export function attachGame(
       send(r);
     });
     action('leave_room', () => {
-      queue.delete(s);
+      unqueue(s);
       const r = members.get(s.id);
       if (r) depart(r, r.players.find((p) => p.socket === s)!);
     });
@@ -567,7 +741,7 @@ export function attachGame(
         countdown(r);
     });
     s.on('disconnect', () => {
-      queue.delete(s);
+      unqueue(s);
       const r = members.get(s.id);
       if (!r) return;
       const p = r.players.find((x) => x.socket === s)!;

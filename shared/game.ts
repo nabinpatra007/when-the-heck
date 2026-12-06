@@ -93,7 +93,9 @@ export type Snapshot = {
   winner: string | null;
   forfeit: boolean;
   years: number[]; // Candidate years in ascending order, independent of the shuffled cards.
-  previousBest?:number; resultId?:string;
+  previousBest?: number;
+  resultId?: string;
+  practiceRival?: boolean;
   canSave?: boolean;
   ownOrder: string[];
   ownCorrect: boolean | null;
