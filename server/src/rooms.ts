@@ -85,6 +85,7 @@ export function attachGame(
       `wth_device=${id}.${sign(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=86400${secureCookies() ? '; Secure' : ''}`,
     ];
   });
+  const recentlyDealt=new Map<string,string[]>();
   const rooms = new Map<string, Room>(),
     members = new Map<string, Room>(),
     queue = new Map<
@@ -264,7 +265,15 @@ export function attachGame(
     }
     r.round++;
     r.entries.clear();
-    r.cards = draw(r.pool, r.used, r.round);
+    const keys=r.players.map(p=>p.account?'user:'+p.account:'device:'+p.key);
+    const recent=new Set(keys.flatMap(k=>recentlyDealt.get(k)??[]));
+    const chosen=draw(r.pool,r.used,r.round,recent);
+    r.cards=chosen;
+    for(const key of keys){
+      const previous=recentlyDealt.get(key)??[]; recentlyDealt.delete(key);
+      recentlyDealt.set(key,[...previous,...chosen.map(c=>c.bankId)].slice(-40));
+    }
+    if(recentlyDealt.size>10000)recentlyDealt.delete(recentlyDealt.keys().next().value!);
     r.phase = 'countdown';
     r.start = Date.now() + timing.count;
     r.deadline = r.start + timing.play;

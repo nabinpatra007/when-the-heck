@@ -79,3 +79,16 @@ it('counts correct solo matches equally across all five rounds', () => {
     expect(score(['a'], new Map(), cards, round, true)[0].points).toBe(0);
   }
 });
+
+it('avoids the last forty cards across twenty games and falls back in a small pool',()=>{
+ const recent:string[]=[];
+ for(let game=0;game<20;game++){
+  const used=new Set<string>();
+  for(let r=1;r<=5;r++){
+   const hand=draw(bank,used,r,new Set(recent.slice(-40)));
+   expect(hand.every(c=>!recent.slice(-40).includes(c.bankId))).toBe(true);
+   recent.push(...hand.map(c=>c.bankId));
+  }
+ }
+ expect(draw(bank,new Set(),1,new Set(bank.map(c=>c.id)))).toHaveLength(4);
+});
