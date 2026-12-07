@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+const countries = new Set(JSON.parse(readFileSync(new URL('./countries.json',import.meta.url),'utf8')));
 const pools=JSON.parse(readFileSync(new URL('../shared/topic-categories.json',import.meta.url),'utf8'));
 const categories = new Set([
   'World history',
@@ -83,6 +84,7 @@ export function validateEvents(records, minimumVerified = 300) {
     }
     if (typeof row.fact === 'string' && row.fact.trim().split(/\s+/u).length > 20) issue('Reveal facts must be 20 words or fewer.');
     if (![1,2,3].includes(row.familiarity)) issue('Familiarity must be 1, 2 or 3.');
+    if (!countries.has(row.region)) issue('Unknown country or noncanonical country name.');
     if (!categories.has(row.category)) issue('Unsupported category.');
     if (!['easy', 'medium', 'hard'].includes(row.difficulty))
       issue('Unsupported difficulty.');

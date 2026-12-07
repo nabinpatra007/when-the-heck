@@ -45,3 +45,4 @@ Player-facing topics group these editorial categories in `server/src/topics.ts`.
 Cricket has 80 cards in each pack, spanning at least 76 different years. Cricket also contributes to Sports. Cinema & Music includes film, music, literature and popular culture. Its India pool contains 80 cards across 60 years and the World pool contains 113 across 88 years. Android ships separate offline topic hands.
 Keep reveal facts to 20 words or fewer. Prefer a connection, a consequence or a comparison that the cited record supports.
 Rate familiarity from 1 (specialist) through 3 (widely recognisable). Rounds one through three favor higher ratings.
+Use a canonical country in scripts/countries.json. Use the country of the named institution for catalogues and the launch site or departure country for cross-border journeys. For a peak on a border, use the country of the cited approach.
