@@ -50,11 +50,12 @@ export function Board({
   // Each slot holds the event assigned to that year. A complete row is already
   // in the canonical year order used by the server for scoring and reconnects.
   const empty = () => years.map(() => '');
-  const [history, setHistory] = useState<string[][]>(() => [initial.length===years.length ? [...initial] : empty()]);
+  const [history, setHistory] = useState<string[][]>(() => [
+    initial.length === years.length ? [...initial] : empty(),
+  ]);
   const slots = locked ? initial : history[history.length - 1];
   const [selected, select] = useState<number | null>(null);
   const pointer = useRef<{ x: number; y: number; moved: boolean } | null>(null);
-  const skipClick = useRef(false);
   const [drag, setDrag] = useState<{
     slot: number;
     x: number;
@@ -70,7 +71,7 @@ export function Board({
     if (closed) return;
     const next = [...slots];
     const old = slots.indexOf(id);
-    if (old >= 0) next[old] = slots[slot];
+    if (old >= 0 && old !== slot) next[old] = '';
     next[slot] = id;
     if (slots[slot] !== id) {
       setHistory([...history, next]);
@@ -144,14 +145,18 @@ export function Board({
             key={year}
             className={'year-chip' + (slots[i] ? ' placed' : '')}
             aria-pressed={selected === i}
+            aria-description={
+              slots[i]
+                ? 'Assigned to ' + cards.find((c) => c.id === slots[i])?.title
+                : 'Available year'
+            }
             disabled={closed}
-            onClick={() => {
-              if (!skipClick.current) select(selected === i ? null : i);
-              skipClick.current = false;
+            onClick={(e) => {
+              // Keyboard and assistive activation have no pointer sequence.
+              if (e.detail === 0) select(selected === i ? null : i);
             }}
             onPointerDown={(e) => {
               if (!e.isPrimary || e.button !== 0) return;
-              skipClick.current = false;
               pointer.current = { x: e.clientX, y: e.clientY, moved: false };
               e.currentTarget.setPointerCapture(e.pointerId);
             }}
@@ -181,14 +186,24 @@ export function Board({
             onPointerUp={(e) => {
               if (!e.isPrimary) return;
               if (pointer.current?.moved) {
-                skipClick.current = true;
                 const id = hit(e.clientX, e.clientY);
                 if (id && cards.some((card) => card.id === id)) assign(i, id);
+                else select(null);
+              } else if (pointer.current && !closed) {
+                select(selected === i ? null : i);
               }
               pointer.current = null;
               setDrag(null);
             }}
+            onPointerCancel={() => {
+              pointer.current = null;
+              setDrag(null);
+              select(null);
+            }}
             onLostPointerCapture={() => {
+              if (pointer.current?.moved) {
+                select(null);
+              }
               pointer.current = null;
               setDrag(null);
             }}
@@ -305,13 +320,18 @@ export function Reveal({ s }: { s: Snapshot }) {
             <b>{s.players.find((p) => p.id === r.id)?.name}</b>
             <span>
               {s.solo && r.time !== null
-                ? 'Years matched: ' + r.order.filter((id,i)=>id===h.cards[i].id).length + '/4'
+                ? 'Years matched: ' +
+                  r.order.filter((id, i) => id === h.cards[i].id).length +
+                  '/4'
                 : r.correct
                   ? '✓ Correct'
                   : r.time === null
                     ? 'Time expired'
                     : '× Incorrect'}{' '}
-              · +{r.points} pts {r.speedRating !== undefined && <small>Speed {r.speedRating}/100</small>}
+              · +{r.points} pts{' '}
+              {r.speedRating !== undefined && (
+                <small>Speed {r.speedRating}/100</small>
+              )}
             </span>
             <small>
               {r.time === null ? '—' : (r.time / 1000).toFixed(2) + ' s'}
@@ -330,7 +350,13 @@ export function Reveal({ s }: { s: Snapshot }) {
         <a href={h.source} target="_blank" rel="noreferrer">
           Source ↗
         </a>
-        {h.reportRef && <small><a href={'/report/'+h.reportRef} target="_blank" rel="noreferrer">Report a mistake</a></small>}
+        {h.reportRef && (
+          <small>
+            <a href={'/report/' + h.reportRef} target="_blank" rel="noreferrer">
+              Report a mistake
+            </a>
+          </small>
+        )}
       </p>
     </>
   );

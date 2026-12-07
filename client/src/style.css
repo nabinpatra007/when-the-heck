@@ -980,15 +980,22 @@ form > .primary {
   padding: 7px 2px;
   min-height: 44px;
 }
-.year-chip.placed {
-  background: #cde4d8;
-}
-.year-chip[aria-pressed='true'] {
+.year-chip.placed,
+[data-theme='dark'] button.year-chip.placed {
   background: var(--ink);
   color: var(--paper);
+  box-shadow:
+    inset 0 0 0 1px #675d4e,
+    2px 3px var(--ink);
+}
+.year-chip[aria-pressed='true'] {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
 }
 .event.drop-target {
-  outline: 3px dashed var(--teal);
+  box-shadow: 3px 5px var(--ink);
+  transform: translateY(-2px);
+  outline: 3px solid var(--teal);
   outline-offset: 1px;
 }
 .year-slot {
@@ -1246,8 +1253,11 @@ select:focus-visible {
   color: var(--ink);
   color-scheme: light;
 }
-[data-theme='dark'] .year-chip[aria-pressed='true'] {
-  color: var(--paper);
+@media (prefers-reduced-motion: reduce) {
+  .event.drop-target {
+    transform: none;
+    transition: none;
+  }
 }
 [data-theme='dark'] .modeFoot {
   background: var(--paper);
@@ -1401,4 +1411,7 @@ select:focus-visible {
   margin-top: 8px;
 }
 
-.timeline .placement { display: block; font-weight: 600; }
+.timeline .placement {
+  display: block;
+  font-weight: 600;
+}
