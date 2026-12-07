@@ -330,6 +330,7 @@ export function Reveal({ s }: { s: Snapshot }) {
         <a href={h.source} target="_blank" rel="noreferrer">
           Source ↗
         </a>
+        {h.reportRef && <small><a href={'/report/'+h.reportRef} target="_blank" rel="noreferrer">Report a mistake</a></small>}
       </p>
     </>
   );

@@ -1,3 +1,4 @@
+import {reportRoutes} from './reports';
 import {publicOrigins} from './origins';
 import express from 'express';
 import { createServer } from 'node:http';
@@ -46,6 +47,7 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+app.use('/report',reportRoutes(accounts));
 app.use('/api/account', accountRoutes(accounts));
 app.get('/health', (_req, res) => res.json({ ok: true }));
 if (process.argv[1]?.endsWith('.ts')) {

@@ -1,3 +1,4 @@
+import {reportReference} from './reports';
 import {challengeDay,dailyPack,dailyDeal} from './daily';
 import { allowsOrigin, secureCookies } from './origins';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
@@ -285,6 +286,7 @@ export function attachGame(
           initialPosition: r.cards.findIndex((c) => c.id === id),
         })),
       fact: fact.fact,
+      reportRef: accounts ? reportReference((fact as EventRecord & {bankId:string}).bankId) : undefined,
       source: fact.sourceUrl,
     });
     r.deadline = Date.now() + timing.reveal;

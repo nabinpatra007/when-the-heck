@@ -19,7 +19,14 @@ const topic = z.enum(topics).default('random');
 export type Pack = z.output<typeof pack>;
 export const schemas = {
   create_room: z
-    .object({ name, pack, topic, secondChance:z.boolean().default(false), daily:z.boolean().default(false), solo: z.boolean().default(false) })
+    .object({
+      name,
+      pack,
+      topic,
+      secondChance: z.boolean().default(false),
+      daily: z.boolean().default(false),
+      solo: z.boolean().default(false),
+    })
     .strict(),
   join_room: z.object({ name, code }).strict(),
   find_match: z.object({ name, pack, topic }).strict(),
@@ -33,7 +40,7 @@ export const schemas = {
         .refine((v) => new Set(v).size === 4),
     })
     .strict(),
-  keep_answer: z.object({round:z.number().int().min(1).max(5)}).strict(),
+  keep_answer: z.object({ round: z.number().int().min(1).max(5) }).strict(),
   save_result: z.object({}).strict(),
   return_to_lobby: z.object({}).strict(),
   player_ready: z.object({}).strict(),
@@ -77,6 +84,7 @@ export type RoundResult = {
   cards: (Card & { year: number; initialPosition: number })[];
   fact: string;
   source: string;
+  reportRef?: string;
   results: Result[];
 };
 export type Snapshot = {
@@ -99,7 +107,7 @@ export type Snapshot = {
   retryAvailable?: boolean;
   previousBest?: number;
   resultId?: string;
-  dailyNumber?:number;
+  dailyNumber?: number;
   practiceRival?: boolean;
   canSave?: boolean;
   ownOrder: string[];
