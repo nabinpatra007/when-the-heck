@@ -4,11 +4,11 @@ The Android game runs on Android 8.0 or newer. Solo play uses native Android scr
 
 ## Install or update on your phone
 
-1. Sign in to GitHub with an account that can read this private repository. [Download the signed APK](https://github.com/nabinpatra007/when-the-heck/raw/refs/heads/main/android/downloads/when-the-heck-android-test.apk).
+1. [Download the signed APK](https://github.com/nabinpatra007/when-the-heck/releases/download/android-v2.2/When-the-Heck-2.2.apk).
 2. Open the downloaded APK. If Android prompts you, allow this installation from your browser or Files app.
 3. Tap **Install** or **Update**, then **Open**. The app appears in your app drawer as **When the Heck?!** with the question-mark TV icon.
 
-Version 2.1 installs over the signed 2.0 APK and keeps your native solo records and audio preferences.
+Version 2.2 installs over earlier signed test APKs and keeps your native solo records and audio preferences.
 
 ## Play
 

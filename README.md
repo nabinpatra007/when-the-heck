@@ -8,7 +8,7 @@ Download the TV question-mark logo as a [transparent PNG](assets/when-the-heck-l
 
 ## Test on Android
 
-[Download the signed device-test APK](https://github.com/nabinpatra007/when-the-heck/raw/refs/heads/main/android/downloads/when-the-heck-android-test.apk) from this private repository. Version 2.1 runs natively on Android 8 and later, with offline solo play and online multiplayer rooms. [Phone installation instructions](android/README.md)
+[Download the signed device-test APK](https://github.com/nabinpatra007/when-the-heck/releases/download/android-v2.2/When-the-Heck-2.2.apk) from GitHub Releases. Version 2.2 runs natively on Android 8 and later, with offline solo play and online multiplayer rooms. [Phone installation instructions](android/README.md)
 
 ## Play on your computer
 
@@ -45,7 +45,7 @@ Refresh in the same tab to reclaim your seat. A temporary connection loss starts
 
 ## Put it on Railway
 
-1. Sign in to Railway. Select **New Project → Deploy from GitHub repo**. If the private repository is missing, configure Railway’s GitHub app and give it access to **nabinpatra007/when-the-heck**. Railway access is separate from Codex access.
+1. Sign in to Railway. Select **New Project → Deploy from GitHub repo**. If the repository is missing, configure Railway’s GitHub app and give it access to **nabinpatra007/when-the-heck**. Railway access is separate from Codex access.
 2. Select the repository and the **main** branch. Leave the service root at the repository root. The included `railway.json` configures a single Railpack service, the build command `npm run build`, start command `npm start` and health check `/health`.
 3. In the service’s **Settings → Networking**, generate a public domain. Railway supplies `PORT`. Let it detect the port or select the service’s listening port if prompted.
 4. Under **Variables**, set `PUBLIC_ORIGIN` to the exact public HTTPS origin, without a trailing slash. Deploy the change. Open the generated domain and try a solo round, then send a private room invitation to another device.
@@ -130,3 +130,4 @@ ANALYTICS_ENABLED controls daily aggregate counters for visits, starts, completi
 Set `EVENTS_PATH` to an absolute private JSON path. Railway defaults to `/data/events.json` on a volume mounted at `/data`. The build validates the public sample. Startup validates the private file and regional inventory. The 40-card public sample supports local Random play. Tests supplement it with generated fixtures. Use `EVENTS_PATH=/absolute/path/events.json npm test` to exercise a private bank.
 
 For the prepared Railway release, POST the reviewed private file as `application/octet-stream` to `/internal/provision-events` over HTTPS. Only the exact file matching the release SHA-256 is accepted and the server atomically installs it on the volume. Future custom files can be installed directly through private volume administration. Check `bankReady` at `/health` after installation. The game never serves the file.
+Deploy between games. A deployment restarts the service and ends active matches. Completed account results remain on the mounted volume.
