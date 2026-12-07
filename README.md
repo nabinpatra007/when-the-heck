@@ -131,3 +131,4 @@ Set `EVENTS_PATH` to an absolute private JSON path. Railway defaults to `/data/e
 
 For the prepared Railway release, POST the reviewed private file as `application/octet-stream` to `/internal/provision-events` over HTTPS. Only the exact file matching the release SHA-256 is accepted and the server atomically installs it on the volume. Future custom files can be installed directly through private volume administration. Check `bankReady` at `/health` after installation. The game never serves the file.
 Deploy between games. A deployment restarts the service and ends active matches. Completed account results remain on the mounted volume.
+Hands separate candidate years by at least four years in rounds 1–3, two in round 4, and one in round 5 whenever the remaining pool permits.

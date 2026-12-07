@@ -8,6 +8,15 @@ export function shuffle<T>(items: T[],below:(n:number)=>number=randomInt): T[] {
   }
   return out;
 }
+// The earliest feasible choice leaves the most room for each remaining year.
+function spacedYears(cards:EventRecord[],gap:number) {
+  const found:number[]=[];
+  for(const year of [...new Set(cards.map(c=>c.year))].sort((a,b)=>a-b)){
+    if(!found.length || year-found.at(-1)!>=gap)found.push(year);
+    if(found.length===4)break;
+  }
+  return found;
+}
 // Sample candidate hands, then choose a span suited to this round.
 export function draw(
   pool: EventRecord[],
@@ -20,8 +29,9 @@ export function draw(
     (e) => e.verificationStatus === 'verified' && !used.has(e.id),
   );
   const fresh = available.filter((e) => !recent.has(e.id));
-  const candidates =
-    new Set(fresh.map((e) => e.year)).size >= 4 ? fresh : available;
+  let gap=[4,4,4,2,1][round-1];
+  while(gap>1 && spacedYears(available,gap).length<4)gap--;
+  const candidates=spacedYears(fresh,gap).length===4 ? fresh : available;
   const groups = new Map<number,EventRecord[]>();
   for (const card of candidates) {
     const group = groups.get(card.year);
@@ -45,12 +55,17 @@ export function draw(
       const group=groups.get(years[i])!;
       return group[below(group.length)];
     });
+    if(hand.some((c,i)=>i>0 && c.year-hand[i-1].year<gap))continue;
     const span=hand[3].year-hand[0].year;
     const penalty=hand.filter(c=>recent.has(c.id)).length*100+
       Math.abs(Math.log((span+1)/(target+1)))+
       (round<=3 ? hand.reduce((sum,c)=>sum+3-c.familiarity,0)*0.45 : 0);
     if(penalty<cost){best=hand;cost=penalty;}
   }
+  if(!best.length) best=spacedYears(candidates,gap).map(year=>{
+    const bucket=groups.get(year)!;
+    return bucket[below(bucket.length)];
+  });
   best.forEach(e=>used.add(e.id));
   const ordered=shuffle(best,below);
   if(ordered.every((e,i)=>!i || ordered[i-1].year<e.year)) [ordered[0],ordered[1]]=[ordered[1],ordered[0]];
