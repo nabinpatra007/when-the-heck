@@ -210,7 +210,7 @@ it('finishes all five rounds, caps scores and accepts a mutual rematch in the sa
   b.emit('player_ready', {});
   const s = await final;
   expect(s.history).toHaveLength(5);
-  expect(s.players.map((p) => p.score)).toEqual([60, 60]);
+  expect(s.players.map((p) => p.score)).toEqual([78, 78]);
   expect(snapshots).toHaveLength(5);
   const rematch = next(a, 'round_started');
   a.emit('request_rematch', {});
@@ -335,6 +335,9 @@ it('falls back to a private server-driven practice rival without granting duel w
     });
     a.emit('player_ready', {});
     expect((await final).practiceRival).toBe(true);
+    expect(
+      accounts.db.prepare('SELECT SUM(plays) AS n FROM card_outcomes').get()?.n,
+    ).toBe(20);
     expect(accounts.progress(1)).toMatchObject({
       duels: 0,
       wins: 0,
@@ -387,4 +390,31 @@ it('deals matching daily statements and blocks a second account attempt', async 
   const denied = next(again, 'game_error');
   again.emit('create_room', { name: 'Again', solo: true, daily: true });
   expect((await denied).message).toMatch(/already started/);
+});
+
+it('publishes the qualified hand percentage only after both players finish', async () => {
+  const { a, b } = await pair();
+  const opening = next(a, 'round_started');
+  a.emit('player_ready', {});
+  b.emit('player_ready', {});
+  const start = await opening;
+  const sorted = start.cards
+    .map((card) => ({
+      id: card.id,
+      record: bank.find((e: { title: string }) => e.title === card.title),
+    }))
+    .sort((x, y) => x.record.year - y.record.year);
+  for (const { record } of sorted)
+    accounts.db
+      .prepare('INSERT INTO card_outcomes VALUES(?,28,14)')
+      .run(record.id);
+  const locked = next(b, 'opponent_submitted');
+  const correct = sorted.map((c) => c.id);
+  a.emit('submit_answer', { round: 1, ids: correct });
+  expect((await locked).history).toEqual([]);
+  const closed = next(b, 'round_ended');
+  b.emit('submit_answer', { round: 1, ids: [...correct].reverse() });
+  const reveal = (await closed).history[0];
+  expect(reveal.handAccuracy).toEqual({ percent: 50, plays: 2 });
+  expect(reveal.results.map((r) => r.points)).toEqual([13, 0]);
 });

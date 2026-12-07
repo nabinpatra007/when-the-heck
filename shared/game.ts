@@ -73,6 +73,7 @@ export type Person = {
 };
 export type Result = {
   speedRating?: number;
+  speedBonus?: number;
   id: string;
   points: number;
   correct: boolean;
@@ -85,6 +86,7 @@ export type RoundResult = {
   fact: string;
   source: string;
   reportRef?: string;
+  handAccuracy?: { percent: number; plays: number };
   results: Result[];
 };
 export type Snapshot = {

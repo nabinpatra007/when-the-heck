@@ -98,12 +98,15 @@ export function matchedYears(ids: string[], cards: EventRecord[]) {
 export function isCorrectOrder(ids: string[], cards: EventRecord[]) {
   return ids.length === 4 && matchedYears(ids, cards) === 4;
 }
-export type DuelCurve = 'classic' | 'speed_bonus';
-export function duelCurve(): DuelCurve {
-  const curve = process.env.DUEL_SCORING ?? 'classic';
-  if (curve !== 'classic' && curve !== 'speed_bonus')
-    throw Error('DUEL_SCORING must be classic or speed_bonus');
-  return curve;
+const defaultBonusMax = 3;
+export function duelSpeedBonusMax(value = process.env.DUEL_SPEED_BONUS_MAX) {
+  if (value === undefined) return defaultBonusMax;
+  const max = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger((10 + max) * 6))
+    throw Error(
+      'DUEL_SPEED_BONUS_MAX must be a nonnegative integer within the safe match-score range',
+    );
+  return max;
 }
 export function score(
   ids: string[],
@@ -112,7 +115,7 @@ export function score(
   round: number,
   solo = false,
   playMs = 40000,
-  curve: DuelCurve = 'classic',
+  bonusMax = defaultBonusMax,
 ): Result[] {
   const results: Result[] = ids.map((id) => {
     const entry = entries.get(id);
@@ -140,13 +143,13 @@ export function score(
   for (const r of results)
     if (r.correct) {
       const delay = r.time! - first;
-      const base =
-        curve === 'speed_bonus'
-          ? 10 + (delay <= 100 ? 4 : Math.max(0, 4 - Math.ceil(delay / 1000)))
-          : delay <= 100
-            ? 10
-            : Math.max(1, 10 - Math.ceil(delay / 1000));
-      r.points = base * (round === 5 ? 2 : 1);
+      const bonus =
+        delay <= 100
+          ? bonusMax
+          : Math.max(0, bonusMax - Math.ceil(delay / 1000));
+      const multiplier = round === 5 ? 2 : 1;
+      r.speedBonus = bonus * multiplier;
+      r.points = 10 * multiplier + r.speedBonus;
     }
   return results;
 }

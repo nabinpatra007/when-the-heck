@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { score, draw, champion } from '../server/src/engine';
+import { score, draw, champion, duelSpeedBonusMax } from '../server/src/engine';
 import type { EventRecord, RoundResult } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
   readFileSync(
@@ -19,22 +19,33 @@ function grade(t1: number | null, t2: number | null, round = 1, order = ids) {
 }
 describe('official scoring', () => {
   it.each([
-    [4000, 4100, 10],
-    [4000, 4101, 9],
-    [4000, 5000, 9],
-    [4000, 7000, 7],
-    [4000, 9000, 5],
-    [2000, 12000, 1],
+    [4000, 4000, 13],
+    [4000, 4100, 13],
+    [4000, 4101, 12],
+    [4000, 5000, 12],
+    [4000, 5001, 11],
+    [4000, 6001, 10],
+    [4000, 39000, 10],
   ])('times %i and %i give second %i', (a, b, p) =>
-    expect(grade(a, b).map((x) => x.points)).toEqual([10, p]),
+    expect(grade(a, b).map((x) => x.points)).toEqual([13, p]),
   );
-  it('doubles both awards in round five', () =>
-    expect(grade(4000, 7000, 5).map((x) => x.points)).toEqual([20, 14]));
+  it('gives the full base to a slow correct player in every round; caps a match at 78', () => {
+    let best = 0;
+    for (const r of [1, 2, 3, 4, 5]) {
+      const [first, late] = grade(10, 39999, r);
+      expect(late.points).toBe(r === 5 ? 20 : 10);
+      expect(late.speedBonus).toBe(0);
+      expect(first.speedBonus).toBe(r === 5 ? 6 : 3);
+      best += first.points;
+    }
+    expect(best).toBe(78);
+    expect(grade(null, 39999)[1].points).toBe(13);
+  });
   it('handles reversed finish order', () =>
-    expect(grade(6000, 4000).map((x) => x.points)).toEqual([8, 10]));
-  it('gives no credit for incorrect, partial and absent answers', () => {
-    for (const order of [wrong, ids.slice(1)])
-      expect(grade(1000, 8000, 1, order).map((x) => x.points)).toEqual([0, 10]);
+    expect(grade(6000, 4000).map((x) => x.points)).toEqual([11, 13]));
+  it('gives zero for incorrect, partial, and absent submissions', () => {
+    for (const order of [wrong, [ids[1], ids[0], ids[2], ids[3]], ids.slice(1)])
+      expect(grade(1000, 8000, 1, order).map((x) => x.points)).toEqual([0, 13]);
     expect(grade(null, null).map((x) => x.points)).toEqual([0, 0]);
   });
   it('breaks ties by correct rounds then time then draw', () => {
@@ -52,7 +63,13 @@ describe('official scoring', () => {
           order: [],
         })),
       }) as RoundResult;
-    expect(champion(['a', 'b'], [h([2, 2], [true, false], [40, 0])])).toBe('a');
+    // Equal scores: two slow correct rounds beat one fast, doubled final.
+    const history = [
+      h([13, 0], [true, false], [39000, 0]),
+      h([13, 0], [true, false], [38000, 0]),
+      h([0, 26], [false, true], [0, 1000]),
+    ];
+    expect(champion(['a', 'b'], history)).toBe('a');
     expect(champion(['a', 'b'], [h([2, 2], [true, true], [60, 40])])).toBe('b');
     expect(champion(['a', 'b'], [h([2, 2], [true, true], [40, 40])])).toBe(
       null,
@@ -128,22 +145,29 @@ it('favors recognizable statements early', () => {
   }
   expect(early).toBeGreaterThan(late);
 });
-it('keeps ten base points in the optional speed bonus curve and doubles the final', () => {
-  for (const [delay, round, expected] of [
-    [0, 1, 14],
-    [100, 1, 14],
-    [101, 1, 13],
-    [4000, 1, 10],
-    [20000, 5, 20],
-  ]) {
-    const entries = new Map([
-      ['a', { ids, time: 100 }],
-      ['b', { ids, time: 100 + delay }],
-    ]);
-    expect(
-      score(['a', 'b'], entries, cards, round, false, 40000, 'speed_bonus').map(
-        (r) => r.points,
-      ),
-    ).toEqual([round === 5 ? 28 : 14, expected]);
+it('bounds the configurable speed award, including a zero-bonus duel', () => {
+  for (const max of [0, 1, 3, 7]) {
+    for (const delay of [0, 100, 101, 999, 1000, 1001, 20000, 39000]) {
+      const entries = new Map([
+        ['a', { ids, time: 200 }],
+        ['b', { ids, time: 200 + delay }],
+      ]);
+      const [first, other] = score(
+        ['a', 'b'],
+        entries,
+        cards,
+        1,
+        false,
+        40000,
+        duelSpeedBonusMax(String(max)),
+      );
+      expect(first.speedBonus).toBe(max);
+      expect(other.speedBonus).toBe(
+        delay <= 100 ? max : Math.max(0, max - Math.ceil(delay / 1000)),
+      );
+      expect(other.points).toBe(10 + other.speedBonus!);
+    }
   }
+  for (const bad of ['', '-1', '3.5', 'NaN', 'Infinity', '9007199254740991'])
+    expect(() => duelSpeedBonusMax(bad)).toThrow();
 });

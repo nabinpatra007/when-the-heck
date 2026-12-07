@@ -42,12 +42,13 @@ Optional solo Second Chance allows one re-lock before the original deadline. A r
 
 Hands separate candidate years by at least four years in rounds 1–3, two in round 4, and one in round 5 whenever the remaining pool permits.
 
-DUEL_SCORING defaults to classic (maximum 60). For a friend playtest, speed_bonus awards 10 for a correct answer plus up to 4 for speed. The bonus drops by one per started second behind the first correct lock after the 100 ms tie window. The final doubles both, for a match maximum of 84. The room keeps its curve for the whole match.
+In duels, every fully correct order earns **10 base points**. Incorrect, partial and missing answers earn zero. The first correct lock and any correct lock within 100 ms receive the full speed bonus (default **3**). After 100 ms the bonus is `max(0, DUEL_SPEED_BONUS_MAX - ceil(delay_ms / 1000))`, measured from the first correct lock. At the default, a delay of 101 ms earns 12 points total, and a delay of 3 seconds earns 10. Round five doubles both base and bonus. The default match maximum is **78 points**, with four rounds at 13 and one at 26. A custom bonus changes the maximum to `6 × (10 + DUEL_SPEED_BONUS_MAX)`. The former classic curve and DUEL_SCORING setting have been retired.
 
+A closed round can show the percentage of human plays that matched all four events. Each card must have at least 30 human plays. The percentage and displayed sample size use the exact set of four events, across statement orders, including the just-closed round. Guests count, timeouts count as misses and simulated rivals are excluded. These anonymous counters are for the reveal only.
 
 Drag each year onto its event, or tap a year and tap the matching event. A year can be used once. Placing a year on an occupied event releases its previous year back to the bank. Assigned tiles turn dark. Tap an assigned event with no year selected to clear it. Use Undo or Reset to edit. Keyboard users can select a year with 1–4 and place it with A–D. Backspace undoes, Escape clears, and the Lock it in! button submits a complete set. Both contestants see the same events and year choices.
 
-Each round opens after a three-second countdown and lasts up to 40 seconds. By default the server accepts one complete answer per round per player. In multiplayer, all four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum multiplayer total is **60**. The TV bezel drains once per second around the board, following the visible screen on phones. It turns burnt orange in the final ten seconds. Each submitted answer receives a private match-count stamp. System, Light, and Dark themes are available in Menu.
+Each round opens after a three-second countdown and lasts up to 40 seconds. By default the server accepts one complete answer per round per player. The TV bezel drains once per second around the board, following the visible screen on phones. It turns burnt orange in the final ten seconds. Each submitted answer receives a private match-count stamp. System, Light, and Dark themes are available in Menu.
 
 After a submission is accepted, a private color-coded match count pulses in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, how many years each player matched, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
@@ -82,7 +83,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | GHOST_MIN_WAIT_MS / GHOST_MAX_WAIT_MS | 8000 / 20000 | Bounds of the random human-only search window. |
 | GHOST_DISCLOSURE | after_match | Show the practice-rival notice on completion. Set to none to omit. |
 | EVENTS_PATH | Railway volume/events.json or local public sample | Private server-side question file. |
-| DUEL_SCORING | classic | Use speed_bonus for a gentler scoring playtest. |
+| DUEL_SPEED_BONUS_MAX | 3 | Maximum speed bonus per normal duel round. Set to 0 for base-only scoring. |
 | ANALYTICS_ENABLED | On in Railway, off locally | Enable daily aggregate counters. |
 | ROUND_MS | 40000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 40000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |

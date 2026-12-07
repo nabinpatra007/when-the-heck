@@ -1,4 +1,5 @@
-import { duelCurve, type DuelCurve } from './engine';
+import { duelSpeedBonusMax } from './engine';
+import { HandStats } from './hand-stats';
 import { countEvent } from './analytics';
 import { reportReference } from './reports';
 import { challengeDay, dailyPack, dailyDeal } from './daily';
@@ -55,7 +56,6 @@ type Room = {
   timer?: NodeJS.Timeout;
   solo: boolean;
   quick: boolean;
-  curve: DuelCurve;
   secondChance?: boolean;
   retried?: boolean;
   ghost?: Ghost;
@@ -77,7 +77,9 @@ export function attachGame(
   timing = { play: 40000, count: 3000, reveal: 5000, grace: 30000 },
   accounts: Accounts | null = null,
 ) {
+  const bonusMax = duelSpeedBonusMax();
   if (accounts) initReplayStore(accounts);
+  const handStats = accounts ? new HandStats(accounts.db) : null;
   const waits = new Map<Peer, NodeJS.Timeout>();
   function unqueue(peer: Peer) {
     clearTimeout(waits.get(peer));
@@ -265,8 +267,9 @@ export function attachGame(
       r.round,
       r.solo,
       timing.play,
-      r.curve,
+      bonusMax,
     );
+    const humanTraces: Trace[] = [];
     for (const result of results) {
       const cards = r.cards as (EventRecord & { bankId: string })[];
       const sorted = [...cards].sort((a, b) => a.year - b.year);
@@ -274,13 +277,15 @@ export function attachGame(
         (c) => result.order[sorted.indexOf(c)] === c.id,
       );
       const trace = r.traces.get(result.id) ?? [];
-      trace.push({
+      const attempt: Trace = {
         cards: cards.map((c) => c.bankId),
         order: result.order.map((id) => cards.findIndex((c) => c.id === id)),
         ms: result.time,
         hits: correctSlots.filter(Boolean).length,
         correctSlots,
-      });
+      };
+      trace.push(attempt);
+      if (!r.ghost || result.id === r.players[0].id) humanTraces.push(attempt);
       r.traces.set(result.id, trace);
     }
     results.forEach((v) => {
@@ -288,9 +293,16 @@ export function attachGame(
       r.players.find((p) => p.id === v.id)!.score += v.points;
     });
     const fact = r.cards[randomInt(4)];
+    let handAccuracy: RoundResult['handAccuracy'];
+    try {
+      handAccuracy = handStats?.record(humanTraces);
+    } catch (error) {
+      console.error('Could not update anonymous reveal statistics', error);
+    }
     r.history.push({
       round: r.round,
       results,
+      handAccuracy,
       cards: [...r.cards]
         .sort((a, b) => a.year - b.year)
         .map(({ id, year, title }) => ({
@@ -481,7 +493,6 @@ export function attachGame(
       topic,
       traces: new Map(),
       quick,
-      curve: duelCurve(),
       pool,
       solo,
       phase: 'lobby',

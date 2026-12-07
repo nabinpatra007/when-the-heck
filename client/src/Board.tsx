@@ -329,6 +329,11 @@ export function Reveal({ s }: { s: Snapshot }) {
                     ? 'Time expired'
                     : '× Incorrect'}{' '}
               · +{r.points} pts{' '}
+              {r.speedBonus !== undefined && (
+                <small>
+                  {r.points - r.speedBonus} base + {r.speedBonus} speed
+                </small>
+              )}
               {r.speedRating !== undefined && (
                 <small>Speed {r.speedRating}/100</small>
               )}
@@ -345,6 +350,13 @@ export function Reveal({ s }: { s: Snapshot }) {
           </div>
         ))}
       </div>
+      {h.handAccuracy && (
+        <p className="fact">
+          <b>{h.handAccuracy.percent}% of players get this hand right.</b> Based
+          on {h.handAccuracy.plays} human{' '}
+          {h.handAccuracy.plays === 1 ? 'play' : 'plays'} of these four events.
+        </p>
+      )}
       <p className="fact">
         <b>Did you know?</b> {h.fact}{' '}
         <a href={h.source} target="_blank" rel="noreferrer">

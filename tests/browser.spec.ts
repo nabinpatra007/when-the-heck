@@ -124,6 +124,10 @@ test('two independent contestants finish a full match on mobile and desktop', as
         .filter({ hasText: r === 2 ? 'You · × Incorrect' : 'You · ✓ Correct' }),
     ).toHaveCount(4);
     await expect(b.locator('.timeline li')).toHaveCount(4);
+    if (r === 2)
+      await expect(b.locator('.answers')).toContainText('10 base + 3 speed');
+    if (r === 5)
+      await expect(a.locator('.answers')).toContainText('20 base + 6 speed');
   }
   await expect(a.locator('.final')).toBeVisible({ timeout: 10000 });
   await expect(b.locator('.final')).toBeVisible();
