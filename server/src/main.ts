@@ -1,6 +1,7 @@
-import {requestLog,analyticsRoutes} from './analytics';
-import {reportRoutes} from './reports';
-import {publicOrigins} from './origins';
+import { catalog } from './catalog';
+import { requestLog, analyticsRoutes } from './analytics';
+import { reportRoutes } from './reports';
+import { publicOrigins } from './origins';
 import express from 'express';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
@@ -32,9 +33,10 @@ if (process.env.RAILWAY_ENVIRONMENT_ID) app.set('trust proxy', 1);
 const play = Number(process.env.ROUND_MS ?? 40000);
 if (!Number.isInteger(play) || play < 1000 || play > 120000)
   throw Error('ROUND_MS must be between 1000 and 120000');
+const bank = catalog(app, volume);
 attachGame(
   http,
-  JSON.parse(readFileSync('server/data/events.json', 'utf8')),
+  bank,
   {
     play,
     count: 3000,
@@ -49,11 +51,13 @@ app.use((_req, res, next) => {
   next();
 });
 app.use(requestLog);
-app.use('/api/metric',analyticsRoutes(accounts));
-app.use('/report',reportRoutes(accounts));
+app.use('/api/metric', analyticsRoutes(accounts));
+app.use('/report', reportRoutes(accounts));
 app.use('/api/account', accountRoutes(accounts));
-app.get('/about',(_req,res)=>res.sendFile(path.resolve('client/public/about.html')));
-app.get('/health', (_req, res) => res.json({ ok: true }));
+
+app.get('/health', (_req, res) =>
+  res.json({ ok: true, bankReady: bank.length > 0 }),
+);
 if (process.argv[1]?.endsWith('.ts')) {
   const { createServer } = await import('vite');
   const vite = await createServer({
@@ -71,6 +75,9 @@ if (process.argv[1]?.endsWith('.ts')) {
       },
     },
   });
+  app.get('/about', (_req, res) =>
+    res.sendFile(path.resolve('client/public/about.html')),
+  );
   app.use(vite.middlewares);
 } else {
   app.use((_req, res, next) => {
@@ -81,17 +88,28 @@ if (process.argv[1]?.endsWith('.ts')) {
     next();
   });
   const directory = path.resolve('dist/client');
-  const origin=publicOrigins()[0] ?? 'https://whentheheck.online';
-  const page=readFileSync(path.join(directory,'index.html'),'utf8').replaceAll('https://whentheheck.online/',origin+'/');
-  if(process.env.CANONICAL_REDIRECT==='true')app.use((req,res,next)=>{
-    if(req.method==='GET' && req.accepts('html') && ['/', '/index.html','/about'].includes(req.path) && req.get('host')!==new URL(origin).host)res.redirect(308,origin+req.originalUrl);
-    else next();
-  });
-  app.get(['/', '/index.html'],(_req,res)=>res.type('html').send(page));
-  app.use(express.static(directory,{index:false}));
-  app.get('/{*path}', (_req, res) =>
-    res.type('html').send(page),
+  const origin = publicOrigins()[0] ?? 'https://whentheheck.online';
+  const page = readFileSync(
+    path.join(directory, 'index.html'),
+    'utf8',
+  ).replaceAll('https://whentheheck.online/', origin + '/');
+  if (process.env.CANONICAL_REDIRECT === 'true')
+    app.use((req, res, next) => {
+      if (
+        req.method === 'GET' &&
+        req.accepts('html') &&
+        ['/', '/index.html', '/about'].includes(req.path) &&
+        req.get('host') !== new URL(origin).host
+      )
+        res.redirect(308, origin + req.originalUrl);
+      else next();
+    });
+  app.get('/about', (_req, res) =>
+    res.sendFile(path.resolve('client/public/about.html')),
   );
+  app.get(['/', '/index.html'], (_req, res) => res.type('html').send(page));
+  app.use(express.static(directory, { index: false }));
+  app.get('/{*path}', (_req, res) => res.type('html').send(page));
 }
 const portFlag = process.argv.indexOf('--port');
 const port = Number(

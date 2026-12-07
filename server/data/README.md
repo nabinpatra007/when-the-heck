@@ -1,14 +1,14 @@
 # The event bank
 
-The web catalog has 843 verified cards, spanning the medieval era through the 2020s across 16 categories. Of these, 383 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
+The web catalog has 965 verified cards, spanning the medieval era through the 2020s across 17 categories. Of these, 451 carry the India region. Region identifies the historical setting or the location tied to the cited record. A film premiere, a patent grant, a company's founding and a later award for the same work can have different dates. Each card names the milestone being ranked.
 
 ## Add a card
 
-1. Open `server/data/events.json`. Copy an existing entry and give it a fresh stable ID. Do not encode its year in the ID or title.
+1. Open the private JSON file configured by `EVENTS_PATH`. Copy an existing entry and give it a fresh stable ID. Do not encode its year in the ID or title.
 2. Write a short title, one short reveal fact, the historical year, category, geographic region, difficulty (`easy`, `medium` or `hard`) and an event-specific source link. Use `verificationStatus: "pending"` until you check the entry. The server deals only verified cards.
 3. Open the cited record and check the event wording, year and fact. For a catalogue or table, locate the named record. Distinguish an original launch from a rerelease, a first screening from a wide release, and an award's nominal year from the actual ceremony. Prefer a different event if sources conflict.
 4. Use whole years. Positive values represent CE and negative values represent BCE, excluding zero. The current bank uses CE exclusively. Include an optional ISO date only when a source establishes the exact day.
-5. Mark a checked card `verified`. Run `npm run validate`, then `npm test`. Commit the JSON and redeploy. No client data file needs updating.
+5. Mark a checked card `verified`. Run `npm run validate`, then `npm test`. Validate the private file and replace it on the volume. No client data file needs updating.
 
 The validator checks required fields, IDs, titles, URLs, years, date consistency, difficulty, category, status and the count of verified cards. It checks the structure offline. Historical verification requires reading the cited record.
 
@@ -42,7 +42,19 @@ Player-facing topics group these editorial categories in `server/src/topics.ts`.
 | India | Science | 25 / 24 | 80 / 79 |
 | World | Science | 83 / 60 | 87 / 62 |
 
-Cricket has 80 cards in each pack, spanning at least 76 different years. Cricket also contributes to Sports. Cinema & Music includes film, music, literature and popular culture. Its India pool contains 80 cards across 60 years and the World pool contains 113 across 88 years. Android ships separate offline topic hands.
+
+### Production pool inventory
+
+| Topic | India cards / years | World cards / years |
+|---|---:|---:|
+| random | 451 / 152 | 514 / 182 |
+| sports | 120 / 79 | 136 / 101 |
+| history | 80 / 66 | 80 / 80 |
+| geography | 80 / 78 | 80 / 65 |
+| science | 80 / 79 | 87 / 62 |
+| cinema | 81 / 61 | 111 / 86 |
+| cricket | 89 / 76 | 97 / 90 |
+
 Keep reveal facts to 20 words or fewer. Prefer a connection, a consequence or a comparison that the cited record supports.
 Rate familiarity from 1 (specialist) through 3 (widely recognisable). Rounds one through three favor higher ratings.
 Use a canonical country in scripts/countries.json. Use the country of the named institution for catalogues and the launch site or departure country for cross-border journeys. For a peak on a border, use the country of the cited approach.

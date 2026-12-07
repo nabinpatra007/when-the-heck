@@ -438,6 +438,8 @@ export function attachGame(
     send(r, 'player_joined');
   }
   function room(pack: Pack, topic: Topic, solo = false, quick = false) {
+    const pool=topicPool(bank,pack,topic);
+    if(new Set(pool.map(c=>c.year)).size<20)throw Error('This topic needs the full question pack. Try Random or check back shortly.');
     let code = '';
     do {
       code = Array.from(
@@ -451,7 +453,7 @@ export function attachGame(
       topic,
       traces: new Map(),
       quick,
-      pool: topicPool(bank, pack, topic),
+      pool,
       solo,
       phase: 'lobby',
       players: [],

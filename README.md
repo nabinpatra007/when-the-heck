@@ -86,10 +86,10 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | server/src/main.ts | Express entry point, Vite dev middleware, production static files and health check. |
 | server/src/rooms.ts | Room membership, matchmaking, lifecycle timers, reconnect tokens and filtered player snapshots. |
 | server/src/engine.ts | Question selection, solo and multiplayer scoring, and tie-breaks. Change scoring here and update the corresponding tests. |
-| server/data/events.json | Server-only historical event bank. |
+| server/data/events.json | Small public development sample from the original catalogue. |
 | scripts/validate-events.mjs, tests | Catalog checks, rules tests, real Socket.IO client integration tests and Playwright browser tests. |
 
-The web catalog includes **843 verified events**, including **383 tied to India**, spanning **the medieval era through the 2020s** and all 16 categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
+The web catalog includes **939 verified events**, including **442 tied to India**, spanning **the medieval era through the 2020s** and 17 editorial categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
 
 ## Run the checks
 
@@ -124,3 +124,9 @@ A perfect solo round also shows a speed rating from 0 to 100, the percentage of 
 Optional solo Second Chance allows one re-lock before the original deadline. A re-lock costs one point, with a zero-point floor. Keeping the first answer costs nothing.
 Each reveal opens a separate correction form. Its opaque reference expires within a day. Moderators can review the card_reports table on the private account volume.
 ANALYTICS_ENABLED controls daily aggregate counters for visits, starts, completions, share clicks and sign-ups. Defaults to on in Railway and off locally. The metrics table contains only UTC day, event name and count. HTTP errors log a request ID and status.
+
+### Private question storage
+
+Set `EVENTS_PATH` to an absolute private JSON path. Railway defaults to `/data/events.json` on a volume mounted at `/data`. The build validates the public sample. Startup validates the private file and regional inventory. The 40-card public sample supports local Random play. Tests supplement it with generated fixtures. Use `EVENTS_PATH=/absolute/path/events.json npm test` to exercise a private bank.
+
+For the prepared Railway release, POST the reviewed private file as `application/octet-stream` to `/internal/provision-events` over HTTPS. Only the exact file matching the release SHA-256 is accepted and the server atomically installs it on the volume. Future custom files can be installed directly through private volume administration. Check `bankReady` at `/health` after installation. The game never serves the file.

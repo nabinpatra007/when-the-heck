@@ -14,7 +14,9 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "build": "npm run validate && npm run typecheck && vite build && esbuild server/src/main.ts --bundle --platform=node --packages=external --format=esm --outfile=dist/server.js",
-    "start": "node dist/server.js"
+    "start": "node dist/server.js",
+    "pretest": "node scripts/test-bank.mjs",
+    "pretest:e2e": "node scripts/test-bank.mjs"
   },
   "dependencies": {
     "@fontsource/bungee": "^5.2.0",

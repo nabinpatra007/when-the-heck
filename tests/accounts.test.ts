@@ -18,7 +18,7 @@ it('records server-scored runs once and keeps the authenticated profile across r
   app.use('/account', accountRoutes(store));
   const http = createServer(app);
   const bank: EventRecord[] = JSON.parse(
-    readFileSync('server/data/events.json', 'utf8'),
+    readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json', 'utf8'),
   );
   const game = attachGame(
     http,

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { score, draw, champion } from '../server/src/engine';
 import type { EventRecord, RoundResult } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
-  readFileSync('server/data/events.json', 'utf8'),
+  readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json', 'utf8'),
 );
 const cards = draw(bank, new Set(), 1),
   ids = [...cards].sort((a, b) => a.year - b.year).map((c) => c.id),

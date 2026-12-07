@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {topics} from '../shared/topics';
 import {topicPool} from '../server/src/topics';
 import {draw} from '../server/src/engine';
-const bank=JSON.parse(readFileSync('server/data/events.json','utf8'));
+const bank=JSON.parse(readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json','utf8'));
 for(const pack of ['india','world'] as const)for(const topic of topics)
   it('tightens the average span over 200 runs in '+pack+' '+topic,()=>{
     const pool=topicPool(bank,pack,topic);

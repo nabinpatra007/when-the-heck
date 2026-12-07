@@ -2,7 +2,7 @@ import { test, expect, type BrowserContext } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import type { EventRecord } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
-  readFileSync('server/data/events.json', 'utf8'),
+  readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json', 'utf8'),
 );
 async function register(context: BrowserContext, baseURL: string) {
   const response = await context.request.post(baseURL + '/api/account/signup', {
