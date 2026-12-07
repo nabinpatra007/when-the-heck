@@ -410,11 +410,12 @@ it('publishes the qualified hand percentage only after both players finish', asy
       .run(record.id);
   const locked = next(b, 'opponent_submitted');
   const correct = sorted.map((c) => c.id);
-  a.emit('submit_answer', { round: 1, ids: correct });
+  a.emit('submit_answer', { round: 1, ids: [correct[1], correct[0], correct[2], correct[3]] });
   expect((await locked).history).toEqual([]);
   const closed = next(b, 'round_ended');
-  b.emit('submit_answer', { round: 1, ids: [...correct].reverse() });
+  b.emit('submit_answer', { round: 1, ids: correct });
   const reveal = (await closed).history[0];
   expect(reveal.handAccuracy).toEqual({ percent: 50, plays: 2 });
-  expect(reveal.results.map((r) => r.points)).toEqual([13, 0]);
+  expect(reveal.results.map((r) => r.points)).toEqual([2, 13]);
+  expect(reveal.results.map((r) => r.speedBonus)).toEqual([undefined, 3]);
 });

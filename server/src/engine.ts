@@ -117,19 +117,21 @@ export function score(
   playMs = 40000,
   bonusMax = defaultBonusMax,
 ): Result[] {
+  const multiplier = !solo && round === 5 ? 2 : 1;
   const results: Result[] = ids.map((id) => {
     const entry = entries.get(id);
+    const order = entry?.ids ?? [];
+    const matches = solo || order.length === 4 ? matchedYears(order, cards) : 0;
     return {
       id,
-      correct: !!entry && isCorrectOrder(entry.ids, cards),
+      correct: order.length === 4 && matches === 4,
       time: entry?.time ?? null,
-      order: entry?.ids ?? [],
-      points: 0,
+      order,
+      points: matches * multiplier,
     };
   });
   if (solo) {
     for (const result of results) {
-      result.points = matchedYears(result.order, cards);
       if (result.correct && result.time !== null)
         result.speedRating = Math.round(
           100 * Math.max(0, Math.min(1, 1 - result.time / playMs)),
@@ -147,7 +149,6 @@ export function score(
         delay <= 100
           ? bonusMax
           : Math.max(0, bonusMax - Math.ceil(delay / 1000));
-      const multiplier = round === 5 ? 2 : 1;
       r.speedBonus = bonus * multiplier;
       r.points = 10 * multiplier + r.speedBonus;
     }

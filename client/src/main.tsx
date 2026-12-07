@@ -746,8 +746,9 @@ function App() {
               Match four years to four events in 40 seconds. Drag a year onto an
               event, or tap the year and then the event. In Single Player, every
               correct year earns one point toward your score out of 20. In a
-              duel, match all four for 10 points. A quick correct lock earns a
-              speed bonus. The final round pays double.
+              duel, one match earns 1 point and two earn 2. Match all four for
+              10 points and a chance at a speed bonus. All duel points double
+              in the final round.
             </p>
             {demo ? (
               <>

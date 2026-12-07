@@ -327,7 +327,9 @@ export function Reveal({ s }: { s: Snapshot }) {
                   ? '✓ Correct'
                   : r.time === null
                     ? 'Time expired'
-                    : '× Incorrect'}{' '}
+                    : r.points > 0
+                      ? 'Partial credit'
+                      : '× Incorrect'}{' '}
               · +{r.points} pts{' '}
               {r.speedBonus !== undefined && (
                 <small>

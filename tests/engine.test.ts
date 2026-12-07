@@ -43,8 +43,23 @@ describe('official scoring', () => {
   });
   it('handles reversed finish order', () =>
     expect(grade(6000, 4000).map((x) => x.points)).toEqual([11, 13]));
-  it('gives zero for incorrect, partial, and absent submissions', () => {
-    for (const order of [wrong, [ids[1], ids[0], ids[2], ids[3]], ids.slice(1)])
+  it.each([
+    [1, [ids[0], ids[2], ids[3], ids[1]]],
+    [2, [ids[1], ids[0], ids[2], ids[3]]],
+  ] as const)('awards %i partial points regardless of lock time', (matches, order) => {
+    for (const round of [1, 2, 3, 4, 5]) {
+      const multiplier = round === 5 ? 2 : 1;
+      for (const time of [100, 8000, 39999]) {
+        const [partial, perfect] = grade(time, 8000, round, [...order]);
+        expect(partial.points).toBe(matches * multiplier);
+        expect(partial.correct).toBe(false);
+        expect(partial.speedBonus).toBeUndefined();
+        expect(perfect.points).toBe(13 * multiplier);
+      }
+    }
+  });
+  it('gives zero for zero matches, incomplete orders, and absent submissions', () => {
+    for (const order of [wrong, ids.slice(0, 2)])
       expect(grade(1000, 8000, 1, order).map((x) => x.points)).toEqual([0, 13]);
     expect(grade(null, null).map((x) => x.points)).toEqual([0, 0]);
   });

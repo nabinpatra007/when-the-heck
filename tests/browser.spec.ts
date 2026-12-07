@@ -89,18 +89,20 @@ test('two independent contestants finish a full match on mobile and desktop', as
     await expect(a.locator('.year-chip')).toHaveText(
       ordered.map((x) => String(x.year)),
     );
+    const assignment = r === 2 ? [3, 2, 1, 0] : r === 3 ? [1, 0, 2, 3] : [0, 1, 2, 3];
+    const verdict = r === 2 ? 'No matches' : r === 3 ? 'Half right!' : 'Perfect!';
     for (let slot = 0; slot < 4; slot++) {
       await a.locator('.year-chip').nth(slot).tap();
       await a
         .locator('.event')
-        .nth(ordered[r === 2 ? 3 - slot : slot].i)
+        .nth(ordered[assignment[slot]].i)
         .tap();
       await b.keyboard.press(String(slot + 1));
       await b.keyboard.press('abcd'[ordered[slot].i]);
     }
     await a.getByRole('button', { name: 'Lock it in!' }).click();
     await expect(a.locator('.spotlight .verdict')).toContainText(
-      r === 2 ? 'No matches' : 'Perfect!',
+      verdict,
     );
     const centered = await a.locator('.spotlight .verdict').evaluate((el) => {
       const box = el.getBoundingClientRect();
@@ -114,7 +116,7 @@ test('two independent contestants finish a full match on mobile and desktop', as
     await b.getByRole('button', { name: 'Lock it in!' }).focus();
     await b.keyboard.press('Enter');
     await expect(a.locator('.round-verdict')).toContainText(
-      r === 2 ? 'No matches' : 'Perfect!',
+      verdict,
     );
     await expect(b.locator('.round-verdict')).toContainText('Perfect!');
     await expect(a.locator('.timeline li')).toHaveCount(4);
@@ -122,7 +124,12 @@ test('two independent contestants finish a full match on mobile and desktop', as
       a
         .locator('.timeline .placement')
         .filter({ hasText: r === 2 ? 'You · × Incorrect' : 'You · ✓ Correct' }),
-    ).toHaveCount(4);
+    ).toHaveCount(r === 3 ? 2 : 4);
+    if (r === 3) {
+      const partial = a.locator('.answers > div').filter({ hasText: 'Anita' });
+      await expect(partial).toContainText('Partial credit · +2 pts');
+      await expect(partial).not.toContainText('speed');
+    }
     await expect(b.locator('.timeline li')).toHaveCount(4);
     if (r === 2)
       await expect(b.locator('.answers')).toContainText('10 base + 3 speed');
