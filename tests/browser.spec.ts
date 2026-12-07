@@ -2,7 +2,10 @@ import { test, expect, type BrowserContext } from '@playwright/test';
 import { readFileSync, readdirSync } from 'node:fs';
 import type { EventRecord } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
-  readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json', 'utf8'),
+  readFileSync(
+    process.env.EVENTS_PATH || '.local-data/test-events.json',
+    'utf8',
+  ),
 );
 async function register(context: BrowserContext, baseURL: string) {
   const response = await context.request.post(baseURL + '/api/account/signup', {
@@ -115,15 +118,26 @@ test('two independent contestants finish a full match on mobile and desktop', as
     );
     await expect(b.locator('.round-verdict')).toContainText('Perfect!');
     await expect(a.locator('.timeline li')).toHaveCount(4);
-    await expect(a.locator('.timeline .placement').filter({hasText:r===2?'You · × Incorrect':'You · ✓ Correct'})).toHaveCount(4);
+    await expect(
+      a
+        .locator('.timeline .placement')
+        .filter({ hasText: r === 2 ? 'You · × Incorrect' : 'You · ✓ Correct' }),
+    ).toHaveCount(4);
     await expect(b.locator('.timeline li')).toHaveCount(4);
   }
   await expect(a.locator('.final')).toBeVisible({ timeout: 10000 });
   await expect(b.locator('.final')).toBeVisible();
   await expect(a.locator('.final tbody tr')).toHaveCount(7);
-  for (const [page,name] of [[a,'Anita'],[b,'Sam']] as const) {
-    const won=(await page.locator('.final h2').innerText()).includes(name+' wins');
-    await expect(page.locator('.final h1')).toHaveText(won?/History legend|You won/i:/Down to the wire|Your rematch awaits/i);
+  for (const [page, name] of [
+    [a, 'Anita'],
+    [b, 'Sam'],
+  ] as const) {
+    const won = (await page.locator('.final h2').innerText()).includes(
+      name + ' wins',
+    );
+    await expect(page.locator('.final h1')).toHaveText(
+      won ? /History legend|You won/i : /Down to the wire|Your rematch awaits/i,
+    );
   }
   expect(failures).toEqual([]);
   await m.close();
@@ -223,9 +237,7 @@ test('two tabs in one browser profile stay in matchmaking until a different brow
     await p
       .getByRole('button', { name: 'Find a rival →', exact: true })
       .click();
-    await expect(
-      p.getByText('Searching for another human contestant…'),
-    ).toBeVisible();
+    await expect(p.getByText('Searching for a rival…')).toBeVisible();
   }
   await b.getByRole('button', { name: 'Cancel search' }).click();
   const guest = await browser.newContext(),
@@ -326,23 +338,68 @@ test('a player can register and sign in from a second browser', async ({
     await second.close();
   }
 });
-test('both contestants see a draw headline after five unanswered-order ties',async({browser,baseURL})=>{
- const people=await Promise.all([browser.newPage(),browser.newPage()]);
- try{
-  const [a,b]=people;
-  await a.goto('/');await a.getByRole('button',{name:/Beat Your Buddy/}).click();
-  await a.getByLabel('Contestant nickname').fill('Ada');await a.getByRole('button',{name:'Create room →'}).click();
-  await b.goto(baseURL+'/?room='+await a.locator('.roomcode').innerText());
-  await b.getByLabel('Contestant nickname').fill('Bob');await b.getByRole('button',{name:'Join room →'}).click();
-  await Promise.all(people.map(p=>p.getByRole('button',{name:/I’m ready/}).click()));
-  for(let round=0;round<5;round++){
-    await Promise.all(people.map(async p=>{
-      await expect(p.locator('.event')).toHaveCount(4,{timeout:12000});
-      for(let i=0;i<4;i++){await p.keyboard.press(String(i+1));await p.keyboard.press('abcd'[i]);}
-      await p.getByRole('button',{name:'Lock it in!'}).click();
-      await expect(p.locator('.timeline li')).toHaveCount(4);
-    }));
+test('both contestants see a draw headline after five unanswered-order ties', async ({
+  browser,
+  baseURL,
+}) => {
+  const people = await Promise.all([browser.newPage(), browser.newPage()]);
+  try {
+    const [a, b] = people;
+    await a.goto(baseURL!);
+    await a.getByRole('button', { name: /Beat Your Buddy/ }).click();
+    await a.getByLabel('Contestant nickname').fill('Ada');
+    await a.getByRole('button', { name: 'Create room →' }).click();
+    await b.goto(
+      baseURL + '/?room=' + (await a.locator('.roomcode').innerText()),
+    );
+    await b.getByLabel('Contestant nickname').fill('Bob');
+    await b.getByRole('button', { name: 'Join room →' }).click();
+    await Promise.all(
+      people.map((p) => p.getByRole('button', { name: /I’m ready/ }).click()),
+    );
+    for (let round = 0; round < 5; round++) {
+      await Promise.all(
+        people.map(async (p) => {
+          await expect(p.locator('.event')).toHaveCount(4, { timeout: 12000 });
+          for (let i = 0; i < 4; i++) {
+            await p.keyboard.press(String(i + 1));
+            await p.keyboard.press('abcd'[i]);
+          }
+          await p.getByRole('button', { name: 'Lock it in!' }).click();
+          await expect(p.locator('.timeline li')).toHaveCount(4);
+        }),
+      );
+    }
+    for (const p of people)
+      await expect(p.locator('.final h1')).toHaveText('A dead heat!', {
+        timeout: 10000,
+      });
+  } finally {
+    await Promise.all(people.map((p) => p.close()));
   }
-  for(const p of people)await expect(p.locator('.final h1')).toHaveText('A dead heat!',{timeout:10000});
- }finally{await Promise.all(people.map(p=>p.close()));}
+});
+test('lobby share sends just the invitation and visible room code', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'share', {
+      value: async (data: ShareData) => {
+        document.body.dataset.invite = data.text;
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 360, height: 740 });
+  await page.goto('/');
+  await page.getByRole('button', { name: /Beat Your Buddy/ }).click();
+  await page.getByLabel('Contestant nickname').fill('Anita');
+  await page.getByRole('button', { name: 'Create room →' }).click();
+  const code = await page.locator('.roomcode').innerText();
+  await page.getByRole('button', { name: 'Share invite' }).click();
+  await expect(page.locator('body')).toHaveAttribute(
+    'data-invite',
+    'Play a round of When the Heck?! with me. ' +
+      new URL(page.url()).origin +
+      '/?room=' +
+      code,
+  );
 });

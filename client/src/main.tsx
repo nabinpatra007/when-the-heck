@@ -1,5 +1,5 @@
 import { resultCard, shareText } from './share';
-import { rating,duelHeadline } from '../../shared/ratings';
+import { rating, duelHeadline } from '../../shared/ratings';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, type Socket } from 'socket.io-client';
@@ -25,7 +25,7 @@ const socket: Socket<ServerEvents, Commands> = io({ autoConnect: false });
 const invite =
   new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
 const labels = {
-  daily:'Daily Challenge',
+  daily: 'Daily Challenge',
   buddy: 'Beat Your Buddy',
   quick: 'Quick Clash',
   solo: 'Single Player',
@@ -57,8 +57,8 @@ function App() {
     [topic, setTopic] = useState<Topic>(
       () => topics.find((t) => t === localStorage.getItem('topic')) ?? 'random',
     ),
-    [secondChance,setSecondChance]=useState(false),
-    [editRound,setEditRound]=useState(''),
+    [secondChance, setSecondChance] = useState(false),
+    [editRound, setEditRound] = useState(''),
     [queue, enqueue] = useState(false),
     [online, connect] = useState(false),
     [musicEnabled, toggleMusic] = useState(
@@ -74,7 +74,10 @@ function App() {
     active = useRef(false),
     modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
-    void fetch('/api/metric/visit',{method:'POST',credentials:'omit'}).catch(()=>{});
+    void fetch('/api/metric/visit', {
+      method: 'POST',
+      credentials: 'omit',
+    }).catch(() => {});
     function update(v: Snapshot) {
       if (!v.retryAvailable) setEditRound('');
       active.current = true;
@@ -203,10 +206,12 @@ function App() {
     notify('');
     localStorage.setItem('nickname', name.trim());
     pending(true);
-    if (mode === 'solo' || mode==='daily')
+    if (mode === 'solo' || mode === 'daily')
       socket.emit('create_room', {
         name: name.trim() || 'Player',
-        solo: true,secondChance:mode==='solo' && secondChance,daily:mode==='daily',
+        solo: true,
+        secondChance: mode === 'solo' && secondChance,
+        daily: mode === 'daily',
         pack,
         topic,
       });
@@ -386,7 +391,8 @@ function App() {
           <section
             className={'game ' + (s.round === 5 && !s.solo ? 'bonus' : '')}
           >
-            <div className="gameTop">{s.dailyNumber && <strong>When the Heck #{s.dailyNumber}</strong>}
+            <div className="gameTop">
+              {s.dailyNumber && <strong>When the Heck #{s.dailyNumber}</strong>}
               <span>
                 {s.phase === 'lobby'
                   ? 'Private green room'
@@ -411,6 +417,19 @@ function App() {
                   onClick={() => copy(location.origin + '/?room=' + s.code)}
                 >
                   Copy invitation link
+                </button>
+                <button
+                  onClick={() =>
+                    shareText(
+                      'Play a round of When the Heck?! with me. ' +
+                        location.origin +
+                        '/?room=' +
+                        s.code,
+                      copy,
+                    )
+                  }
+                >
+                  Share invite
                 </button>
                 <ul className="roster">
                   {s.players.map((p) => (
@@ -510,16 +529,29 @@ function App() {
                         <b>{remaining}s</b>
                       </div>
                     </div>
-                    {s.retryAvailable && editRound !== s.code+s.round && <div className="controls">
-                      <button onClick={()=>socket.emit('keep_answer',{round:s.round})}>Keep score</button>
-                      <button onClick={()=>setEditRound(s.code+s.round)}>Try again (−1 point)</button>
-                    </div>}
+                    {s.retryAvailable && editRound !== s.code + s.round && (
+                      <div className="controls">
+                        <button
+                          onClick={() =>
+                            socket.emit('keep_answer', { round: s.round })
+                          }
+                        >
+                          Keep score
+                        </button>
+                        <button onClick={() => setEditRound(s.code + s.round)}>
+                          Try again (−1 point)
+                        </button>
+                      </div>
+                    )}
                     <Board
                       key={s.round + '-' + editRound}
                       cards={s.cards}
                       years={s.years}
                       initial={s.ownOrder}
-                      locked={!!me?.locked && !(s.retryAvailable && editRound === s.code+s.round)}
+                      locked={
+                        !!me?.locked &&
+                        !(s.retryAvailable && editRound === s.code + s.round)
+                      }
                       disabled={!online || remaining === 0 || busy}
                       sound={sound}
                       submit={(ids) => {
@@ -564,7 +596,7 @@ function App() {
                     <h1>
                       {s.solo
                         ? rating(me?.score ?? 0)
-                        : duelHeadline(s.winner,s.you,me?.score??0)}
+                        : duelHeadline(s.winner, s.you, me?.score ?? 0)}
                     </h1>
                     <h2>
                       {s.solo
@@ -605,7 +637,12 @@ function App() {
                                 : h.round}
                             </td>
                             {h.results.map((r) => (
-                              <td key={r.id}>{r.points}{r.speedRating !== undefined && <small> · Speed {r.speedRating}/100</small>}</td>
+                              <td key={r.id}>
+                                {r.points}
+                                {r.speedRating !== undefined && (
+                                  <small> · Speed {r.speedRating}/100</small>
+                                )}
+                              </td>
                             ))}
                           </tr>
                         ))}
@@ -652,14 +689,26 @@ function App() {
                         </button>
                       )}
                       <button
-                        onClick={() => shareText(resultCard(s, account?.currentStreak ?? 0, location.origin), copy)}
+                        onClick={() =>
+                          shareText(
+                            resultCard(
+                              s,
+                              account?.currentStreak ?? 0,
+                              location.origin,
+                            ),
+                            copy,
+                          )
+                        }
                       >
                         Share result
                       </button>
                       <button
                         className="primary"
                         disabled={
-                          !!s.dailyNumber || me?.ready || (!s.solo && !rival?.online) || !online
+                          !!s.dailyNumber ||
+                          me?.ready ||
+                          (!s.solo && !rival?.online) ||
+                          !online
                         }
                         onClick={() => socket.emit('request_rematch', {})}
                       >
@@ -733,8 +782,13 @@ function App() {
             <>
               <Sketch mode={mode} />
               <h2>{labels[mode]}</h2>
-              {mode==='daily' && <p>One account attempt per UTC day. Finish all five rounds for a score out of 20.</p>}
-              {mode!=='daily' && !(mode === 'buddy' && join) && (
+              {mode === 'daily' && (
+                <p>
+                  One account attempt per UTC day. Finish all five rounds for a
+                  score out of 20.
+                </p>
+              )}
+              {mode !== 'daily' && !(mode === 'buddy' && join) && (
                 <p>
                   {packNames[pack]} · {topicNames[topic]}
                   {mode === 'solo' && account
@@ -761,9 +815,7 @@ function App() {
                 </>
               ) : queue ? (
                 <>
-                  <p className="waiting">
-                    Searching for another human contestant…
-                  </p>
+                  <p className="waiting">Searching for a rival…</p>
                   <button onClick={close}>Cancel search</button>{' '}
                   <button
                     className="primary"
@@ -778,7 +830,16 @@ function App() {
                 </>
               ) : (
                 <form onSubmit={start}>
-                  {mode==='solo' && <label><input type="checkbox" checked={secondChance} onChange={e=>setSecondChance(e.target.checked)} /> Second chance · retry once for one fewer point</label>}
+                  {mode === 'solo' && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={secondChance}
+                        onChange={(e) => setSecondChance(e.target.checked)}
+                      />{' '}
+                      Second chance · retry once for one fewer point
+                    </label>
+                  )}
                   {mode === 'buddy' && (
                     <div className="tabs">
                       {['Create room', 'Join room'].map((v, i) => (
@@ -796,7 +857,7 @@ function App() {
                   <label>
                     Contestant nickname
                     <input
-                      required={mode !== 'solo' && mode!=='daily'}
+                      required={mode !== 'solo' && mode !== 'daily'}
                       maxLength={20}
                       placeholder={
                         mode === 'solo' ? 'Player (optional)' : 'Your nickname'
@@ -825,11 +886,13 @@ function App() {
                         ? 'Tuning in…'
                         : mode === 'quick'
                           ? 'Find a rival →'
-                          : mode==='daily'?'Start daily challenge →': mode === 'solo'
-                            ? 'Start solo run →'
-                            : join
-                              ? 'Join room →'
-                              : 'Create room →'}
+                          : mode === 'daily'
+                            ? 'Start daily challenge →'
+                            : mode === 'solo'
+                              ? 'Start solo run →'
+                              : join
+                                ? 'Join room →'
+                                : 'Create room →'}
                   </button>
                 </form>
               )}
