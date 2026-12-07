@@ -103,3 +103,11 @@ it('rates time remaining only on perfect solo rounds',()=>{
   }
   expect(score(['a'],new Map(),cards,1,true)[0].speedRating).toBeUndefined();
 });
+it('favors recognizable statements early',()=>{
+ let early=0,late=0;
+ for(let i=0;i<200;i++){
+  early+=draw(bank,new Set(),1).reduce((n,c)=>n+c.familiarity,0);
+  late+=draw(bank,new Set(),5).reduce((n,c)=>n+c.familiarity,0);
+ }
+ expect(early).toBeGreaterThan(late);
+});

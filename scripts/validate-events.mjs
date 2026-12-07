@@ -82,6 +82,7 @@ export function validateEvents(records, minimumVerified = 300) {
       }
     }
     if (typeof row.fact === 'string' && row.fact.trim().split(/\s+/u).length > 20) issue('Reveal facts must be 20 words or fewer.');
+    if (![1,2,3].includes(row.familiarity)) issue('Familiarity must be 1, 2 or 3.');
     if (!categories.has(row.category)) issue('Unsupported category.');
     if (!['easy', 'medium', 'hard'].includes(row.difficulty))
       issue('Unsupported difficulty.');

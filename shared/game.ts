@@ -49,6 +49,7 @@ export type EventRecord = Card & {
   year: number;
   date?: string | null;
   category: string;
+  familiarity: number;
   difficulty: string;
   region: string;
   fact: string;

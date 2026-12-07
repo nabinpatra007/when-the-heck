@@ -48,7 +48,7 @@ export function draw(
     const span=hand[3].year-hand[0].year;
     const penalty=hand.filter(c=>recent.has(c.id)).length*100+
       Math.abs(Math.log((span+1)/(target+1)))+
-      hand.filter(e=>round<=2 && e.difficulty==='hard').length*0.35;
+      (round<=3 ? hand.reduce((sum,c)=>sum+3-c.familiarity,0)*0.45 : 0);
     if(penalty<cost){best=hand;cost=penalty;}
   }
   best.forEach(e=>used.add(e.id));
