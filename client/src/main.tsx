@@ -1,5 +1,5 @@
 import { resultCard, shareText } from './share';
-import { rating } from '../../shared/ratings';
+import { rating,duelHeadline } from '../../shared/ratings';
 import React, { useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { io, type Socket } from 'socket.io-client';
@@ -564,9 +564,7 @@ function App() {
                     <h1>
                       {s.solo
                         ? rating(me?.score ?? 0)
-                        : winner
-                          ? 'History legend!'
-                          : 'Great minds think alike!'}
+                        : duelHeadline(s.winner,s.you,me?.score??0)}
                     </h1>
                     <h2>
                       {s.solo

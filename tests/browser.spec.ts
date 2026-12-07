@@ -121,6 +121,10 @@ test('two independent contestants finish a full match on mobile and desktop', as
   await expect(a.locator('.final')).toBeVisible({ timeout: 10000 });
   await expect(b.locator('.final')).toBeVisible();
   await expect(a.locator('.final tbody tr')).toHaveCount(7);
+  for (const [page,name] of [[a,'Anita'],[b,'Sam']] as const) {
+    const won=(await page.locator('.final h2').innerText()).includes(name+' wins');
+    await expect(page.locator('.final h1')).toHaveText(won?/History legend|You won/i:/Down to the wire|Your rematch awaits/i);
+  }
   expect(failures).toEqual([]);
   await m.close();
   await d.close();
@@ -321,4 +325,24 @@ test('a player can register and sign in from a second browser', async ({
   } finally {
     await second.close();
   }
+});
+test('both contestants see a draw headline after five unanswered-order ties',async({browser,baseURL})=>{
+ const people=await Promise.all([browser.newPage(),browser.newPage()]);
+ try{
+  const [a,b]=people;
+  await a.goto('/');await a.getByRole('button',{name:/Beat Your Buddy/}).click();
+  await a.getByLabel('Contestant nickname').fill('Ada');await a.getByRole('button',{name:'Create room →'}).click();
+  await b.goto(baseURL+'/?room='+await a.locator('.roomcode').innerText());
+  await b.getByLabel('Contestant nickname').fill('Bob');await b.getByRole('button',{name:'Join room →'}).click();
+  await Promise.all(people.map(p=>p.getByRole('button',{name:/I’m ready/}).click()));
+  for(let round=0;round<5;round++){
+    await Promise.all(people.map(async p=>{
+      await expect(p.locator('.event')).toHaveCount(4,{timeout:12000});
+      for(let i=0;i<4;i++){await p.keyboard.press(String(i+1));await p.keyboard.press('abcd'[i]);}
+      await p.getByRole('button',{name:'Lock it in!'}).click();
+      await expect(p.locator('.timeline li')).toHaveCount(4);
+    }));
+  }
+  for(const p of people)await expect(p.locator('.final h1')).toHaveText('A dead heat!',{timeout:10000});
+ }finally{await Promise.all(people.map(p=>p.close()));}
 });
