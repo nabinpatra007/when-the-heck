@@ -1,3 +1,4 @@
+import {countEvent} from './analytics';
 import { allowsOrigin, secureCookies } from './origins';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
@@ -47,6 +48,7 @@ export class Accounts {
       PRAGMA journal_mode=WAL;
       PRAGMA busy_timeout=3000;
       PRAGMA foreign_keys=ON;
+      CREATE TABLE IF NOT EXISTS metrics(day INTEGER,event TEXT,count INTEGER,PRIMARY KEY(day,event));
       CREATE TABLE IF NOT EXISTS daily_deals(day INTEGER PRIMARY KEY,deal TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS daily_attempts(day INTEGER NOT NULL,user INTEGER NOT NULL REFERENCES users(id),PRIMARY KEY(day,user));
       CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, username TEXT NOT NULL COLLATE NOCASE UNIQUE, salt TEXT NOT NULL, hash TEXT NOT NULL);
@@ -297,6 +299,7 @@ export function accountRoutes(store: Accounts | null) {
         db.exec('ROLLBACK');
         throw err;
       }
+      if(signup)countEvent(store,'signup_completed');
       res
         .cookie('wth_session', token, { ...options, maxAge: sessionAge })
         .status(signup ? 201 : 200)

@@ -1,3 +1,4 @@
+import {countEvent} from './analytics';
 import {reportReference} from './reports';
 import {challengeDay,dailyPack,dailyDeal} from './daily';
 import { allowsOrigin, secureCookies } from './origins';
@@ -294,6 +295,7 @@ export function attachGame(
     send(r, 'scores_updated');
     r.timer = setTimeout(() => {
       if (r.round === 5) {
+        countEvent(accounts,'run_completed');
         r.phase = 'final';
         r.winner = r.solo
           ? null
@@ -343,6 +345,7 @@ export function attachGame(
   }
   function countdown(r: Room) {
     if (r.round === 0) {
+      countEvent(accounts,'mode_started');
       r.runId = randomUUID();
       r.traces.clear();
       if (r.solo)

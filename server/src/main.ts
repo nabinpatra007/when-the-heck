@@ -1,3 +1,4 @@
+import {requestLog,analyticsRoutes} from './analytics';
 import {reportRoutes} from './reports';
 import {publicOrigins} from './origins';
 import express from 'express';
@@ -47,6 +48,8 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'same-origin');
   next();
 });
+app.use(requestLog);
+app.use('/api/metric',analyticsRoutes(accounts));
 app.use('/report',reportRoutes(accounts));
 app.use('/api/account', accountRoutes(accounts));
 app.get('/health', (_req, res) => res.json({ ok: true }));

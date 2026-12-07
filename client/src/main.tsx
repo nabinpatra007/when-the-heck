@@ -74,6 +74,7 @@ function App() {
     active = useRef(false),
     modal = useRef<HTMLDialogElement>(null);
   useEffect(() => {
+    void fetch('/api/metric/visit',{method:'POST',credentials:'omit'}).catch(()=>{});
     function update(v: Snapshot) {
       if (!v.retryAvailable) setEditRound('');
       active.current = true;

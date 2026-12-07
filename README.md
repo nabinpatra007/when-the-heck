@@ -123,3 +123,4 @@ Daily Challenge deals one shared five-round set each UTC day, alternating region
 A perfect solo round also shows a speed rating from 0 to 100, the percentage of the server's play window remaining at lock-in. The maximum solo score is still 20.
 Optional solo Second Chance allows one re-lock before the original deadline. A re-lock costs one point, with a zero-point floor. Keeping the first answer costs nothing.
 Each reveal opens a separate correction form. Its opaque reference expires within a day. Moderators can review the card_reports table on the private account volume.
+ANALYTICS_ENABLED controls daily aggregate counters for visits, starts, completions, share clicks and sign-ups. Defaults to on in Railway and off locally. The metrics table contains only UTC day, event name and count. HTTP errors log a request ID and status.
