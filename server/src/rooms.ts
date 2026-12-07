@@ -1,6 +1,7 @@
-import {countEvent} from './analytics';
-import {reportReference} from './reports';
-import {challengeDay,dailyPack,dailyDeal} from './daily';
+import { duelCurve, type DuelCurve } from './engine';
+import { countEvent } from './analytics';
+import { reportReference } from './reports';
+import { challengeDay, dailyPack, dailyDeal } from './daily';
 import { allowsOrigin, secureCookies } from './origins';
 import { createHmac, randomBytes, randomInt, randomUUID } from 'node:crypto';
 import type { Server as HttpServer } from 'node:http';
@@ -54,6 +55,7 @@ type Room = {
   timer?: NodeJS.Timeout;
   solo: boolean;
   quick: boolean;
+  curve: DuelCurve;
   secondChance?: boolean;
   retried?: boolean;
   ghost?: Ghost;
@@ -65,7 +67,7 @@ type Room = {
   winner: string | null;
   forfeit: boolean;
   created: number;
-  daily?:{day:number;hands:ReturnType<typeof draw>[]};
+  daily?: { day: number; hands: ReturnType<typeof draw>[] };
   previousBest: number;
   runId: string;
 };
@@ -183,7 +185,7 @@ export function attachGame(
           ...(r.solo && r.phase === 'final'
             ? { previousBest: r.previousBest, resultId: r.runId }
             : {}),
-          dailyNumber:r.daily?.day,
+          dailyNumber: r.daily?.day,
           practiceRival:
             r.phase === 'final' &&
             !!r.ghost &&
@@ -194,7 +196,12 @@ export function attachGame(
             r.phase === 'final' &&
             !r.forfeit &&
             !p.account,
-          retryAvailable: r.phase === 'playing' && r.secondChance && !!ownEntry && matched !== 4 && !r.retried,
+          retryAvailable:
+            r.phase === 'playing' &&
+            r.secondChance &&
+            !!ownEntry &&
+            matched !== 4 &&
+            !r.retried,
           ownOrder: ownEntry?.ids ?? [],
           ownCorrect: matched === null ? null : matched === 4,
           ownMatched: matched,
@@ -226,8 +233,13 @@ export function attachGame(
               )
             : points,
           !r.ghost && winner === p.id,
-          r.daily?'daily':r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
-          r.history.reduce((ms,h)=>ms+(h.results.find(v=>v.id===p.id)?.time??timing.play),0),r.daily?r.daily.day-1+Date.UTC(2025,0,1)/86400000:null,
+          r.daily ? 'daily' : r.ghost ? 'ghost' : solo ? 'solo' : 'duel',
+          r.history.reduce(
+            (ms, h) =>
+              ms + (h.results.find((v) => v.id === p.id)?.time ?? timing.play),
+            0,
+          ),
+          r.daily ? r.daily.day - 1 + Date.UTC(2025, 0, 1) / 86400000 : null,
         );
       } catch {
         if (retry) setTimeout(() => save(false), 1000).unref();
@@ -253,6 +265,7 @@ export function attachGame(
       r.round,
       r.solo,
       timing.play,
+      r.curve,
     );
     for (const result of results) {
       const cards = r.cards as (EventRecord & { bankId: string })[];
@@ -271,7 +284,7 @@ export function attachGame(
       r.traces.set(result.id, trace);
     }
     results.forEach((v) => {
-      if (r.retried) v.points=Math.max(0,v.points-1);
+      if (r.retried) v.points = Math.max(0, v.points - 1);
       r.players.find((p) => p.id === v.id)!.score += v.points;
     });
     const fact = r.cards[randomInt(4)];
@@ -287,7 +300,9 @@ export function attachGame(
           initialPosition: r.cards.findIndex((c) => c.id === id),
         })),
       fact: fact.fact,
-      reportRef: accounts ? reportReference((fact as EventRecord & {bankId:string}).bankId) : undefined,
+      reportRef: accounts
+        ? reportReference((fact as EventRecord & { bankId: string }).bankId)
+        : undefined,
       source: fact.sourceUrl,
     });
     r.deadline = Date.now() + timing.reveal;
@@ -295,7 +310,7 @@ export function attachGame(
     send(r, 'scores_updated');
     r.timer = setTimeout(() => {
       if (r.round === 5) {
-        countEvent(accounts,'run_completed');
+        countEvent(accounts, 'run_completed');
         r.phase = 'final';
         r.winner = r.solo
           ? null
@@ -340,12 +355,12 @@ export function attachGame(
     r.entries.set(p.id, { ids, time: now - r.start });
     send(r, 'submission_accepted');
     if (!r.solo) send(r, 'opponent_submitted');
-    if (r.secondChance && !r.retried && matchedYears(ids,r.cards) < 4) return;
+    if (r.secondChance && !r.retried && matchedYears(ids, r.cards) < 4) return;
     if (r.entries.size === r.players.length) finishRound(r);
   }
   function countdown(r: Room) {
     if (r.round === 0) {
-      countEvent(accounts,'mode_started');
+      countEvent(accounts, 'mode_started');
       r.runId = randomUUID();
       r.traces.clear();
       if (r.solo)
@@ -361,22 +376,32 @@ export function attachGame(
           : 0;
     }
     r.round++;
-    r.retried=false;
+    r.retried = false;
     r.entries.clear();
     const keys = r.players.map((p) =>
       p.account ? 'user:' + p.account : 'device:' + p.key,
     );
     const recent = new Set(keys.flatMap((k) => recentlyDealt.get(k) ?? []));
     const replay = r.ghost?.replay?.[r.round - 1];
-    const chosen = r.daily ? r.daily.hands[r.round-1].map(c=>({...c,id:randomUUID()})) : replay
-      ? replay.cards.map((id) => ({
-          ...r.pool.find((c) => c.id === id)!,
-          bankId: id,
-          id: randomUUID(),
-        }))
-      : draw(r.pool, r.used, r.round, recent);
+    const chosen = r.daily
+      ? r.daily.hands[r.round - 1].map((c) => ({ ...c, id: randomUUID() }))
+      : replay
+        ? replay.cards.map((id) => ({
+            ...r.pool.find((c) => c.id === id)!,
+            bankId: id,
+            id: randomUUID(),
+          }))
+        : draw(r.pool, r.used, r.round, recent);
     r.cards = chosen;
-    if (process.env.NODE_ENV!=='test') console.info('round_dealt',{pack:r.pack,topic:r.topic,round:r.round,span:Math.max(...chosen.map(c=>c.year))-Math.min(...chosen.map(c=>c.year))});
+    if (process.env.NODE_ENV !== 'test')
+      console.info('round_dealt', {
+        pack: r.pack,
+        topic: r.topic,
+        round: r.round,
+        span:
+          Math.max(...chosen.map((c) => c.year)) -
+          Math.min(...chosen.map((c) => c.year)),
+      });
     for (const key of keys) {
       const previous = recentlyDealt.get(key) ?? [];
       recentlyDealt.delete(key);
@@ -438,8 +463,11 @@ export function attachGame(
     send(r, 'player_joined');
   }
   function room(pack: Pack, topic: Topic, solo = false, quick = false) {
-    const pool=topicPool(bank,pack,topic);
-    if(new Set(pool.map(c=>c.year)).size<20)throw Error('This topic needs the full question pack. Try Random or check back shortly.');
+    const pool = topicPool(bank, pack, topic);
+    if (new Set(pool.map((c) => c.year)).size < 20)
+      throw Error(
+        'This topic needs the full question pack. Try Random or check back shortly.',
+      );
     let code = '';
     do {
       code = Array.from(
@@ -453,6 +481,7 @@ export function attachGame(
       topic,
       traces: new Map(),
       quick,
+      curve: duelCurve(),
       pool,
       solo,
       phase: 'lobby',
@@ -570,20 +599,39 @@ export function attachGame(
       if (r.quick || p.account) verifySeat(p, s);
       return { r, p };
     }
-    action('create_room', ({ name, pack, topic, solo, daily,secondChance }) => {
-      idle();
-      if(secondChance && (!solo || daily))throw Error('Second chance is available in solo only.');
-      const day=challengeDay();
-      if(daily && !solo)throw Error('Daily Challenge is single player.');
-      const owner=accounts?.owner(s.request.headers.cookie);
-      const hands=daily?dailyDeal(day,topicPool(bank,dailyPack(day),'random'),accounts):null;
-      if(daily && owner && !accounts!.db.prepare('INSERT OR IGNORE INTO daily_attempts VALUES(?,?)').run(day,owner).changes)throw Error('You already started today’s challenge. Try again after midnight UTC.');
-      const r = room(daily?dailyPack(day):pack, daily?'random':topic, solo);
-      r.secondChance=secondChance;
-      if(hands)r.daily={day,hands};
-      join(r, player(name, key, s));
-      if (solo) countdown(r);
-    });
+    action(
+      'create_room',
+      ({ name, pack, topic, solo, daily, secondChance }) => {
+        idle();
+        if (secondChance && (!solo || daily))
+          throw Error('Second chance is available in solo only.');
+        const day = challengeDay();
+        if (daily && !solo) throw Error('Daily Challenge is single player.');
+        const owner = accounts?.owner(s.request.headers.cookie);
+        const hands = daily
+          ? dailyDeal(day, topicPool(bank, dailyPack(day), 'random'), accounts)
+          : null;
+        if (
+          daily &&
+          owner &&
+          !accounts!.db
+            .prepare('INSERT OR IGNORE INTO daily_attempts VALUES(?,?)')
+            .run(day, owner).changes
+        )
+          throw Error(
+            'You already started today’s challenge. Try again after midnight UTC.',
+          );
+        const r = room(
+          daily ? dailyPack(day) : pack,
+          daily ? 'random' : topic,
+          solo,
+        );
+        r.secondChance = secondChance;
+        if (hands) r.daily = { day, hands };
+        join(r, player(name, key, s));
+        if (solo) countdown(r);
+      },
+    );
     action('join_room', ({ code, name }) => {
       idle();
       const r = rooms.get(code);
@@ -600,6 +648,10 @@ export function attachGame(
     action('find_match', ({ name, pack, topic }) => {
       idle();
       const account = requireAccount(s);
+      if (new Set(topicPool(bank, pack, topic).map((c) => c.year)).size < 20)
+        throw Error(
+          'This topic needs the full question pack. Try Random or check back shortly.',
+        );
       const match = [...queue].find(([other, v]) => {
         if (v.key === key || v.pack !== pack || v.topic !== topic) return false;
         const rival = accounts?.owner(other.request.headers.cookie);
@@ -693,9 +745,15 @@ export function attachGame(
       send(r);
       s.emit('result_saved');
     });
-    action('keep_answer', ({round}) => {
-      const {p,r}=membership();
-      if(!r.secondChance || r.phase!=='playing' || round!==r.round || !r.entries.has(p.id))throw Error('No answer to keep.');
+    action('keep_answer', ({ round }) => {
+      const { p, r } = membership();
+      if (
+        !r.secondChance ||
+        r.phase !== 'playing' ||
+        round !== r.round ||
+        !r.entries.has(p.id)
+      )
+        throw Error('No answer to keep.');
       finishRound(r);
     });
     action('submit_answer', ({ ids, round }) => {
@@ -707,7 +765,7 @@ export function attachGame(
       const { p, r } = membership();
       if (r.phase !== 'final' || r.players.some((x) => !x.online))
         throw Error('Both players must be here for a rematch.');
-      if(r.daily)throw Error('The next challenge starts at midnight UTC.');
+      if (r.daily) throw Error('The next challenge starts at midnight UTC.');
       verifyDuel(r);
       if (r.ghost && accounts && p.account) {
         r.players[1].ready = true;
@@ -790,6 +848,7 @@ export function attachGame(
     io,
     close: async () => {
       clearInterval(sweep);
+      for (const peer of waits.keys()) unqueue(peer);
       for (const r of rooms.values()) clean(r);
       await io.close();
     },

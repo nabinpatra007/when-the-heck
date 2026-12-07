@@ -27,17 +27,27 @@ npm start
 ```
 
 - **Beat Your Buddy** lets you create a room, copy its invitation link or give a friend the six-character code. Both contestants press **I’m ready**. The game starts automatically. For a two-player test on one computer, open the invitation in a second browser or private window and use another nickname.
-- **Quick Clash** pairs two waiting browsers. A waiting player can cancel or explicitly switch to Single Player. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
+- **Quick Clash** pairs signed-in players by region and topic. If nobody joins in time, an anonymous replay or modeled practice rival fills the seat. Practice counts toward streaks and is excluded from human duel wins and rankings. A waiting player can cancel or explicitly switch to Single Player. Ordinary tabs in the same browser profile share a signed device cookie so they cannot match with each other. Private rooms allow two tabs to test together.
 - **Single Player** gives one point per correctly matched year, up to 20 in five rounds. Guests can play all five rounds. For signed-in players, completed runs update the personal best for the selected region and topic.
+- **Daily Challenge** deals one shared five-round set each UTC day, alternating regions. Guests can practice. Signed-in players have one attempt and appear on the daily leaderboard. The weekly leaderboard compares each player’s best daily or solo score for that region.
 - **How to play** opens an untimed practice round with four example cards. Music starts off for a new browser. With Music enabled, the first interaction starts an original brass-and-mallet intro and each 40-second round has 30 seconds of funk backing followed by a 10-second suspense cue. Locking in ends your backing track and plays a rising chime for a correct answer or a descending buzzer for a wrong answer. Open Menu for your nickname, account records, theme, music and all-audio controls. Music mutes just the backing track. All audio mutes music and effects together. Leave run or Leave room appears here during a game. How to play is available from the home screen. The game respects your browser’s reduced-motion setting.
 
 A localhost invitation works on the same computer. For a friend on your Wi-Fi, open the game using your computer’s local network IP and port before copying the invitation. For a friend elsewhere, use the public Railway URL.
 
 ## On the clock
 
-Drag each year onto its event, or tap a year and tap the matching event. A year can be used once. Moving an assigned year onto an occupied event swaps the assignments. Tap an assigned event with no year selected to clear it. Use Undo or Reset to edit. Keyboard users can select a year with 1–4 and place it with A–D. Backspace undoes, Escape clears, and the Lock it in! button submits a complete set. Both contestants see the same events and year choices.
+A perfect solo round also shows a speed rating from 0 to 100, the percentage of the server's play window remaining at lock-in. The maximum solo score is still 20.
 
-Each round opens after a three-second countdown and lasts up to 40 seconds. The server accepts one complete, valid answer per player. In multiplayer, all four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum multiplayer total is **60**. The TV bezel drains once per second around the board, following the visible screen on phones. It turns burnt orange in the final ten seconds. Each submitted answer receives a private match-count stamp. System, Light, and Dark themes are available in Menu.
+Optional solo Second Chance allows one re-lock before the original deadline. A re-lock costs one point, with a zero-point floor. Keeping the first answer costs nothing.
+
+Hands separate candidate years by at least four years in rounds 1–3, two in round 4, and one in round 5 whenever the remaining pool permits.
+
+DUEL_SCORING defaults to classic (maximum 60). For a friend playtest, speed_bonus awards 10 for a correct answer plus up to 4 for speed. The bonus drops by one per started second behind the first correct lock after the 100 ms tie window. The final doubles both, for a match maximum of 84. The room keeps its curve for the whole match.
+
+
+Drag each year onto its event, or tap a year and tap the matching event. A year can be used once. Placing a year on an occupied event releases its previous year back to the bank. Assigned tiles turn dark. Tap an assigned event with no year selected to clear it. Use Undo or Reset to edit. Keyboard users can select a year with 1–4 and place it with A–D. Backspace undoes, Escape clears, and the Lock it in! button submits a complete set. Both contestants see the same events and year choices.
+
+Each round opens after a three-second countdown and lasts up to 40 seconds. By default the server accepts one complete answer per round per player. In multiplayer, all four positions must be correct to score. A sole or first correct submission earns 10 points. Correct submissions within 100 ms of one another both earn 10. Otherwise the later correct submission earns `max(1, 10 - ceil(delay_ms / 1000))`. Round five doubles the award. The maximum multiplayer total is **60**. The TV bezel drains once per second around the board, following the visible screen on phones. It turns burnt orange in the final ten seconds. Each submitted answer receives a private match-count stamp. System, Light, and Dark themes are available in Menu.
 
 After a submission is accepted, a private color-coded match count pulses in the center of the screen, then settles above the board. Reduced-motion mode displays a still stamp. The full timeline and both players’ results appear once the round closes. Results display for five seconds. The reveal shows the actual years, how many years each player matched, time taken, points and a sourced fact. Server receipt time includes network latency. Ties go to the player with more correct rounds and then less total time taken on correct rounds. An exact tie is a draw.
 
@@ -48,7 +58,7 @@ Refresh in the same tab to reclaim your seat. A temporary connection loss starts
 1. Sign in to Railway. Select **New Project → Deploy from GitHub repo**. If the repository is missing, configure Railway’s GitHub app and give it access to **nabinpatra007/when-the-heck**. Railway access is separate from Codex access.
 2. Select the repository and the **main** branch. Leave the service root at the repository root. The included `railway.json` configures a single Railpack service, the build command `npm run build`, start command `npm start` and health check `/health`.
 3. In the service’s **Settings → Networking**, generate a public domain. Railway supplies `PORT`. Let it detect the port or select the service’s listening port if prompted.
-4. Under **Variables**, set `PUBLIC_ORIGIN` to the exact public HTTPS origin, without a trailing slash. Deploy the change. Open the generated domain and try a solo round, then send a private room invitation to another device.
+4. Under **Variables**, set `PUBLIC_ORIGIN` to your allowed HTTPS origins, canonical domain first. Deploy the change. Open the generated domain and try a solo round, then send a private room invitation to another device.
 5. To update, push changes to the connected branch with automatic deployments enabled, or deploy the latest commit in Railway. A restart ends active rooms. Schedule updates between matches.
 
 Railway manages TLS and proxies Socket.IO on the same origin as the page. Use one replica and disable sleeping for uninterrupted games. Hosting availability and pricing depend on your Railway account.
@@ -71,8 +81,23 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | GHOST_ENABLED | true | Allow a practice rival when Quick Clash cannot find a human. |
 | GHOST_MIN_WAIT_MS / GHOST_MAX_WAIT_MS | 8000 / 20000 | Bounds of the random human-only search window. |
 | GHOST_DISCLOSURE | after_match | Show the practice-rival notice on completion. Set to none to omit. |
+| EVENTS_PATH | Railway volume/events.json or local public sample | Private server-side question file. |
+| DUEL_SCORING | classic | Use speed_bonus for a gentler scoring playtest. |
+| ANALYTICS_ENABLED | On in Railway, off locally | Enable daily aggregate counters. |
 | ROUND_MS | 40000 | Official round duration in milliseconds. Integer from 1000 to 120000. Production rules use 40000. |
 | CHROMIUM_PATH | Playwright-managed Chromium | Optional local browser executable for end-to-end tests. |
+
+### Private question storage
+
+Set `EVENTS_PATH` to an absolute private JSON path. Railway defaults to `/data/events.json` on a volume mounted at `/data`. The build validates the public sample. Startup validates the private file and regional inventory. The 40-card public sample supports local Random play. Tests supplement it with generated fixtures. Use `EVENTS_PATH=/absolute/path/events.json npm test` to exercise a private bank.
+
+For the prepared Railway release, POST the reviewed private file as `application/octet-stream` to `/internal/provision-events` over HTTPS. Only the exact file matching the release SHA-256 is accepted and the server atomically installs it on the volume. Future custom files can be installed directly through private volume administration. Check `bankReady` at `/health` after installation. The game never serves the file.
+
+Deploy between games. A deployment restarts the service and ends active matches. Completed account results remain on the mounted volume.
+
+Each reveal opens a separate correction form. Its opaque reference expires within a day. Moderators can review the card_reports table on the private account volume.
+
+ANALYTICS_ENABLED controls daily aggregate counters for visits, starts, completions, share clicks and sign-ups. Defaults to on in Railway and off locally. The metrics table contains only UTC day, event name and count. HTTP errors log a request ID and status.
 
 ## Files and edits
 
@@ -89,7 +114,7 @@ A local `.env` in the project root is loaded on startup. Copy `.env.example` to 
 | server/data/events.json | Small public development sample from the original catalogue. |
 | scripts/validate-events.mjs, tests | Catalog checks, rules tests, real Socket.IO client integration tests and Playwright browser tests. |
 
-The web catalog includes **939 verified events**, including **442 tied to India**, spanning **the medieval era through the 2020s** and 17 editorial categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
+The web catalog includes **965 verified events**, including **451 tied to India**, spanning **the medieval era through the 2020s** and 17 editorial categories. Each record has a source link. To add an event, copy a record, give it a stable new ID, check the year and fact against the source, then run `npm run validate`. The full editorial workflow and source notes are in the event-bank guide. [Event-bank guide](server/data/README.md)
 
 ## Run the checks
 
@@ -103,7 +128,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The browser tests launch a temporary production server on port 4317. On Linux CI, Playwright also offers `npx playwright install --with-deps chromium` for hosts missing browser libraries. The entire two-player match test exercises actual countdowns and result screens. The private bank is used by the test runner to match event years, independently of both browser clients.
+The browser tests launch a temporary production server on port 4317. On Linux CI, Playwright also offers `npx playwright install --with-deps chromium` for hosts missing browser libraries. The entire two-player match test exercises actual countdowns and result screens. The test runner resolves event years using its own fixture or an explicitly configured private bank, independently of both browsers.
 
 ## Troubleshooting and limits
 
@@ -117,18 +142,3 @@ The browser tests launch a temporary production server on port 4317. On Linux CI
 - **Deployment confidence**. Automated checks cover Chromium on desktop and a 360-pixel mobile viewport. Real-device Safari testing and load testing are separate release checks.
 
 To scale beyond one server, centralize authoritative room state, queue pairing, reconnect ownership and deadline scheduling in a shared store with atomic updates. Add a Redis Socket.IO adapter for cross-instance delivery and configure sticky routing if retaining HTTP polling. PostgreSQL can hold event revisions, accounts and match history. The current client projection and scoring functions can continue to serve those features.
-
-Daily Challenge deals one shared five-round set each UTC day, alternating regions. A signed-in attempt is consumed at game start. Guests can practice. Daily scores range from zero to twenty.
-
-A perfect solo round also shows a speed rating from 0 to 100, the percentage of the server's play window remaining at lock-in. The maximum solo score is still 20.
-Optional solo Second Chance allows one re-lock before the original deadline. A re-lock costs one point, with a zero-point floor. Keeping the first answer costs nothing.
-Each reveal opens a separate correction form. Its opaque reference expires within a day. Moderators can review the card_reports table on the private account volume.
-ANALYTICS_ENABLED controls daily aggregate counters for visits, starts, completions, share clicks and sign-ups. Defaults to on in Railway and off locally. The metrics table contains only UTC day, event name and count. HTTP errors log a request ID and status.
-
-### Private question storage
-
-Set `EVENTS_PATH` to an absolute private JSON path. Railway defaults to `/data/events.json` on a volume mounted at `/data`. The build validates the public sample. Startup validates the private file and regional inventory. The 40-card public sample supports local Random play. Tests supplement it with generated fixtures. Use `EVENTS_PATH=/absolute/path/events.json npm test` to exercise a private bank.
-
-For the prepared Railway release, POST the reviewed private file as `application/octet-stream` to `/internal/provision-events` over HTTPS. Only the exact file matching the release SHA-256 is accepted and the server atomically installs it on the volume. Future custom files can be installed directly through private volume administration. Check `bankReady` at `/health` after installation. The game never serves the file.
-Deploy between games. A deployment restarts the service and ends active matches. Completed account results remain on the mounted volume.
-Hands separate candidate years by at least four years in rounds 1–3, two in round 4, and one in round 5 whenever the remaining pool permits.

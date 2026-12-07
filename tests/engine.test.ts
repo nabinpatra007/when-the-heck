@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs';
 import { score, draw, champion } from '../server/src/engine';
 import type { EventRecord, RoundResult } from '../shared/game';
 const bank: EventRecord[] = JSON.parse(
-  readFileSync(process.env.EVENTS_PATH || '.local-data/test-events.json', 'utf8'),
+  readFileSync(
+    process.env.EVENTS_PATH || '.local-data/test-events.json',
+    'utf8',
+  ),
 );
 const cards = draw(bank, new Set(), 1),
   ids = [...cards].sort((a, b) => a.year - b.year).map((c) => c.id),
@@ -96,18 +99,51 @@ it('avoids the last forty cards across twenty games and falls back in a small po
     4,
   );
 });
-it('rates time remaining only on perfect solo rounds',()=>{
-  for(const [time,rating] of [[0,100],[10000,75],[40000,0]]) {
-    const entry=score(['a'],new Map([['a',{ids,time}]]),cards,1,true)[0];
-    expect(entry.points).toBe(4);expect(entry.speedRating).toBe(rating);
+it('rates time remaining only on perfect solo rounds', () => {
+  for (const [time, rating] of [
+    [0, 100],
+    [10000, 75],
+    [40000, 0],
+  ]) {
+    const entry = score(
+      ['a'],
+      new Map([['a', { ids, time }]]),
+      cards,
+      1,
+      true,
+    )[0];
+    expect(entry.points).toBe(4);
+    expect(entry.speedRating).toBe(rating);
   }
-  expect(score(['a'],new Map(),cards,1,true)[0].speedRating).toBeUndefined();
+  expect(
+    score(['a'], new Map(), cards, 1, true)[0].speedRating,
+  ).toBeUndefined();
 });
-it('favors recognizable statements early',()=>{
- let early=0,late=0;
- for(let i=0;i<200;i++){
-  early+=draw(bank,new Set(),1).reduce((n,c)=>n+c.familiarity,0);
-  late+=draw(bank,new Set(),5).reduce((n,c)=>n+c.familiarity,0);
- }
- expect(early).toBeGreaterThan(late);
+it('favors recognizable statements early', () => {
+  let early = 0,
+    late = 0;
+  for (let i = 0; i < 200; i++) {
+    early += draw(bank, new Set(), 1).reduce((n, c) => n + c.familiarity, 0);
+    late += draw(bank, new Set(), 5).reduce((n, c) => n + c.familiarity, 0);
+  }
+  expect(early).toBeGreaterThan(late);
+});
+it('keeps ten base points in the optional speed bonus curve and doubles the final', () => {
+  for (const [delay, round, expected] of [
+    [0, 1, 14],
+    [100, 1, 14],
+    [101, 1, 13],
+    [4000, 1, 10],
+    [20000, 5, 20],
+  ]) {
+    const entries = new Map([
+      ['a', { ids, time: 100 }],
+      ['b', { ids, time: 100 + delay }],
+    ]);
+    expect(
+      score(['a', 'b'], entries, cards, round, false, 40000, 'speed_bonus').map(
+        (r) => r.points,
+      ),
+    ).toEqual([round === 5 ? 28 : 14, expected]);
+  }
 });
