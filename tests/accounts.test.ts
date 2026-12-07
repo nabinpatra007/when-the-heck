@@ -160,6 +160,21 @@ it('records server-scored runs once and keeps the authenticated profile across r
     await post('logout', {}, cookie);
     expect((await status(cookie)).account).toBeNull();
     expect((await status(other)).account.username).toBe('ArcadeFan');
+    expect((await post('delete', credentials)).status).toBe(401);
+    const owner = store.owner(other)!;
+    expect((await post('delete', credentials, other)).status).toBe(200);
+    expect((await status(other)).account).toBeNull();
+    for (const table of [
+      'recent_hands',
+      'results',
+      'daily_attempts',
+      'sessions',
+    ])
+      expect(
+        store.db
+          .prepare('SELECT COUNT(*) AS n FROM ' + table + ' WHERE user=?')
+          .get(owner)?.n,
+      ).toBe(0);
   } finally {
     await game.close();
     store.db.close();
@@ -207,10 +222,31 @@ it('counts distinct days, keeps yesterday active and preserves the longest strea
   }
 });
 
-it('ranks eligible scores by points then time and includes the viewer below the top twenty',()=>{
- const store=new Accounts(':memory:');
- try{
- for(let i=1;i<=23;i++){store.db.prepare('INSERT INTO users(id,username,salt,hash) VALUES(?,?,?,?)').run(i,'Player'+i,'x','x');store.record('r'+i,i,'world','random',true,i===1?20:15,false,i===23?'ghost':'daily',1000*i);}
- const board=store.leaderboard(22,'world','daily');expect(board.top).toHaveLength(20);expect(board.top[0].username).toBe('Player1');expect(board.own?.rank).toBe(22);expect(store.leaderboard(23,'world','weekly').own).toBeNull();
- }finally{store.db.close();}
+it('ranks eligible scores by points then time and includes the viewer below the top twenty', () => {
+  const store = new Accounts(':memory:');
+  try {
+    for (let i = 1; i <= 23; i++) {
+      store.db
+        .prepare('INSERT INTO users(id,username,salt,hash) VALUES(?,?,?,?)')
+        .run(i, 'Player' + i, 'x', 'x');
+      store.record(
+        'r' + i,
+        i,
+        'world',
+        'random',
+        true,
+        i === 1 ? 20 : 15,
+        false,
+        i === 23 ? 'ghost' : 'daily',
+        1000 * i,
+      );
+    }
+    const board = store.leaderboard(22, 'world', 'daily');
+    expect(board.top).toHaveLength(20);
+    expect(board.top[0].username).toBe('Player1');
+    expect(board.own?.rank).toBe(22);
+    expect(store.leaderboard(23, 'world', 'weekly').own).toBeNull();
+  } finally {
+    store.db.close();
+  }
 });

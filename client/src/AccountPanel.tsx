@@ -53,7 +53,7 @@ export function AccountPanel({
     }
   }, [open]);
   async function submit(
-    action: 'signup' | 'login' | 'logout',
+    action: 'signup' | 'login' | 'logout' | 'delete',
     form?: HTMLFormElement,
   ) {
     if (busy) return;
@@ -104,7 +104,7 @@ export function AccountPanel({
               Finish a solo run or duel to count the day. Days reset at midnight
               UTC.
             </small>
-            <Rankings/>
+            <Rankings />
             {account.bests.length > 0 && (
               <details>
                 <summary>Personal bests by topic</summary>
@@ -119,6 +119,34 @@ export function AccountPanel({
               </details>
             )}
             {!playing && (
+              <details>
+                <summary>Delete account</summary>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void submit('delete', e.currentTarget);
+                  }}
+                >
+                  <input
+                    type="hidden"
+                    name="username"
+                    value={account.username}
+                  />
+                  <label>
+                    Confirm your password to permanently delete your account and
+                    scores
+                    <input
+                      required
+                      type="password"
+                      name="password"
+                      autoComplete="current-password"
+                    />
+                  </label>
+                  <button disabled={busy}>Permanently delete my account</button>
+                </form>
+              </details>
+            )}
+            {!playing && (
               <button onClick={() => void submit('logout')} disabled={busy}>
                 Sign out
               </button>
@@ -129,7 +157,7 @@ export function AccountPanel({
         ) : (
           <>
             <p>
-              Sign in to duel other players and save your scores, streaks, and
+              Sign in for Quick Clash and save your scores, streaks, and
               records.
             </p>
             {!mode ? (
@@ -205,15 +233,66 @@ export function AccountPanel({
   );
 }
 
-function Rankings(){
- const [open,toggle]=useState(false),[pack,region]=useState('world'),[period,range]=useState('daily'),[board,show]=useState<Leaderboard|null>(null),[error,fail]=useState(false);
- useEffect(()=>{if(!open)return;const controller=new AbortController();show(null);fail(false);
- fetch('/api/account/leaderboard?pack='+pack+'&period='+period,{signal:controller.signal}).then(async r=>{if(!r.ok)throw Error();const data=await r.json();if(!controller.signal.aborted)show(data);}).catch(()=>{if(!controller.signal.aborted)fail(true);});
- return ()=>controller.abort();},[open,pack,period]);
- return <details onToggle={e=>toggle(e.currentTarget.open)}><summary>Leaderboards</summary>
- <select value={pack} aria-label="Leaderboard region" onChange={e=>region(e.target.value)}><option value="world">Rest of the World</option><option value="india">India</option></select>
- <select value={period} aria-label="Leaderboard period" onChange={e=>range(e.target.value)}><option value="daily">Daily Challenge</option><option value="weekly">Weekly bests</option></select>
- {error && <p>Rankings unavailable.</p>}
- {board && <><p>{board.own?'Your rank: #'+board.own.rank:'Complete a qualifying game to rank.'}</p><ol>{board.top.map(r=><li key={r.username} value={r.rank}>{r.username} · {r.score}/20</li>)}</ol></>}
- </details>
+function Rankings() {
+  const [open, toggle] = useState(false),
+    [pack, region] = useState('world'),
+    [period, range] = useState('daily'),
+    [board, show] = useState<Leaderboard | null>(null),
+    [error, fail] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    const controller = new AbortController();
+    show(null);
+    fail(false);
+    fetch('/api/account/leaderboard?pack=' + pack + '&period=' + period, {
+      signal: controller.signal,
+    })
+      .then(async (r) => {
+        if (!r.ok) throw Error();
+        const data = await r.json();
+        if (!controller.signal.aborted) show(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) fail(true);
+      });
+    return () => controller.abort();
+  }, [open, pack, period]);
+  return (
+    <details onToggle={(e) => toggle(e.currentTarget.open)}>
+      <summary>Leaderboards</summary>
+      <select
+        value={pack}
+        aria-label="Leaderboard region"
+        onChange={(e) => region(e.target.value)}
+      >
+        <option value="world">Rest of the World</option>
+        <option value="india">India</option>
+      </select>
+      <select
+        value={period}
+        aria-label="Leaderboard period"
+        onChange={(e) => range(e.target.value)}
+      >
+        <option value="daily">Daily Challenge</option>
+        <option value="weekly">Weekly bests</option>
+      </select>
+      {error && <p>Rankings unavailable.</p>}
+      {board && (
+        <>
+          <p>
+            {board.own
+              ? 'Your rank: #' + board.own.rank
+              : 'Complete a qualifying game to rank.'}
+          </p>
+          <ol>
+            {board.top.map((r) => (
+              <li key={r.username} value={r.rank}>
+                {r.username} · {r.score}/20
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </details>
+  );
 }

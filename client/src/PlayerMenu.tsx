@@ -129,6 +129,11 @@ export function PlayerMenu(props: Props) {
             {props.leaveLabel} ↗
           </button>
         )}
+        <p>
+          <a href="/about" target="_blank" rel="noreferrer">
+            Privacy &amp; credits
+          </a>
+        </p>
       </dialog>
     </>
   );

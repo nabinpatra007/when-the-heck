@@ -1,4 +1,4 @@
-import {countEvent} from './analytics';
+import { countEvent } from './analytics';
 import { allowsOrigin, secureCookies } from './origins';
 import express from 'express';
 import { DatabaseSync } from 'node:sqlite';
@@ -8,7 +8,11 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { Pack } from '../../shared/game';
 import type { Topic } from '../../shared/topics';
-import type { AccountProgress,Ranking,Leaderboard } from '../../shared/account';
+import type {
+  AccountProgress,
+  Ranking,
+  Leaderboard,
+} from '../../shared/account';
 
 const sessionAge = 30 * 86400 * 1000;
 const credentials = z
@@ -77,21 +81,46 @@ export class Accounts {
     this.db.exec(
       'CREATE INDEX IF NOT EXISTS results_by_day ON results(user,completedDay)',
     );
-      for(const column of ['totalMs','challengeDate'])if(!this.db.prepare('PRAGMA table_info(results)').all().some(c=>c.name===column))this.db.exec('ALTER TABLE results ADD COLUMN '+column+' INTEGER');
+    for (const column of ['totalMs', 'challengeDate'])
+      if (
+        !this.db
+          .prepare('PRAGMA table_info(results)')
+          .all()
+          .some((c) => c.name === column)
+      )
+        this.db.exec('ALTER TABLE results ADD COLUMN ' + column + ' INTEGER');
   }
-  leaderboard(user:number,pack:Pack,period:'daily'|'weekly',now=Date.now()):Leaderboard{
-   const today=Math.floor(now/86400000);
-   const start=period==='daily'?today:today-(today+3)%7;
-   const eligible=period==='daily'?"kind='daily'":"kind IN ('daily','solo')";
-   const rows=this.db.prepare(`WITH eligible AS (
+  leaderboard(
+    user: number,
+    pack: Pack,
+    period: 'daily' | 'weekly',
+    now = Date.now(),
+  ): Leaderboard {
+    const today = Math.floor(now / 86400000);
+    const start = period === 'daily' ? today : today - ((today + 3) % 7);
+    const eligible =
+      period === 'daily' ? "kind='daily'" : "kind IN ('daily','solo')";
+    const rows = this.db
+      .prepare(
+        `WITH eligible AS (
     SELECT user,score,totalMs AS ms,ROW_NUMBER() OVER(PARTITION BY user ORDER BY score DESC,totalMs IS NULL,totalMs,rowid) AS pick
     FROM results WHERE pack=? AND COALESCE(challengeDate,completedDay) BETWEEN ? AND ? AND ${eligible}),
     ranked AS (SELECT user,score,ms,RANK() OVER(ORDER BY score DESC,ms IS NULL,ms) AS rank FROM eligible WHERE pick=1),
     listed AS (SELECT ranked.*,users.username,ROW_NUMBER() OVER(ORDER BY rank,users.username) AS pos FROM ranked JOIN users ON users.id=user)
-    SELECT username,score,ms,rank,pos,user FROM listed WHERE pos<=20 OR user=? ORDER BY pos`).all(pack,start,today,user);
-   const view=(r:typeof rows[number]):Ranking=>({rank:Number(r.rank),score:Number(r.score),ms:r.ms===null?null:Number(r.ms),username:String(r.username)});
-   const own=rows.find(r=>r.user===user);
-   return {top:rows.filter(r=>Number(r.pos)<=20).map(view),own:own?view(own):null};
+    SELECT username,score,ms,rank,pos,user FROM listed WHERE pos<=20 OR user=? ORDER BY pos`,
+      )
+      .all(pack, start, today, user);
+    const view = (r: (typeof rows)[number]): Ranking => ({
+      rank: Number(r.rank),
+      score: Number(r.score),
+      ms: r.ms === null ? null : Number(r.ms),
+      username: String(r.username),
+    });
+    const own = rows.find((r) => r.user === user);
+    return {
+      top: rows.filter((r) => Number(r.pos) <= 20).map(view),
+      own: own ? view(own) : null,
+    };
   }
   owner(cookie?: string) {
     const row = this.db
@@ -146,7 +175,8 @@ export class Accounts {
     score: number,
     won: boolean,
     kind = solo ? 'solo' : 'duel',
-    totalMs:number|null=null, challengeDate:number|null=null,
+    totalMs: number | null = null,
+    challengeDate: number | null = null,
   ) {
     this.db
       .prepare(
@@ -161,7 +191,9 @@ export class Accounts {
         score,
         Number(won),
         Math.floor(Date.now() / 86400000),
-        kind,totalMs,challengeDate,
+        kind,
+        totalMs,
+        challengeDate,
       );
   }
 }
@@ -172,12 +204,21 @@ export function accountRoutes(store: Accounts | null) {
     res.set('Cache-Control', 'no-store');
     next();
   });
-  api.get('/leaderboard',(req,res)=>{
-   const id=store?.owner(req.headers.cookie);
-   if(!store||!id){res.status(401).json({error:'Sign in to see the leaderboard.'});return;}
-   const {pack,period}=req.query;
-   if((pack!=='india'&&pack!=='world')||(period!=='daily'&&period!=='weekly')){res.status(400).json({error:'Choose a region and period.'});return;}
-   res.json(store.leaderboard(id,pack,period));
+  api.get('/leaderboard', (req, res) => {
+    const id = store?.owner(req.headers.cookie);
+    if (!store || !id) {
+      res.status(401).json({ error: 'Sign in to see the leaderboard.' });
+      return;
+    }
+    const { pack, period } = req.query;
+    if (
+      (pack !== 'india' && pack !== 'world') ||
+      (period !== 'daily' && period !== 'weekly')
+    ) {
+      res.status(400).json({ error: 'Choose a region and period.' });
+      return;
+    }
+    res.json(store.leaderboard(id, pack, period));
   });
   api.get('/', (req, res) => {
     const id = store?.owner(req.headers.cookie);
@@ -224,7 +265,7 @@ export function accountRoutes(store: Accounts | null) {
       .run(sessionKey(req.headers.cookie));
     res.clearCookie('wth_session', options).json({ ok: true });
   });
-  api.post(['/signup', '/login'], async (req, res) => {
+  api.post(['/signup', '/login', '/delete'], async (req, res) => {
     const input = credentials.safeParse(req.body);
     if (!input.success) {
       res.status(400).json({
@@ -272,12 +313,43 @@ export function accountRoutes(store: Accounts | null) {
       db.exec('BEGIN IMMEDIATE');
       try {
         let id = Number(user?.id);
+        if (req.path === '/delete') {
+          if (store!.owner(req.headers.cookie) !== id) {
+            db.exec('ROLLBACK');
+            res.status(401).json({ error: 'Sign in to delete this account.' });
+            return;
+          }
+          for (const table of [
+            'daily_attempts',
+            'results',
+            'sessions',
+            'recent_hands',
+          ]) {
+            if (
+              db
+                .prepare(
+                  "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+                )
+                .get(table)
+            )
+              db.prepare('DELETE FROM ' + table + ' WHERE user=?').run(id);
+          }
+          db.prepare('DELETE FROM users WHERE id=?').run(id);
+          db.exec('COMMIT');
+          res.clearCookie('wth_session', options).json({ ok: true });
+          return;
+        }
         if (signup) {
           const created = db
             .prepare(
-              'INSERT INTO users(username,salt,hash) VALUES(?,?,?) ON CONFLICT(username) DO NOTHING',
+              'INSERT INTO users(id,username,salt,hash) VALUES(?,?,?,?) ON CONFLICT(username) DO NOTHING',
             )
-            .run(username, salt, hash.toString('hex'));
+            .run(
+              randomBytes(6).readUIntBE(0, 6),
+              username,
+              salt,
+              hash.toString('hex'),
+            );
           if (!created.changes) {
             db.exec('ROLLBACK');
             res.status(409).json({ error: 'That username is taken.' });
@@ -299,7 +371,7 @@ export function accountRoutes(store: Accounts | null) {
         db.exec('ROLLBACK');
         throw err;
       }
-      if(signup)countEvent(store,'signup_completed');
+      if (signup) countEvent(store, 'signup_completed');
       res
         .cookie('wth_session', token, { ...options, maxAge: sessionAge })
         .status(signup ? 201 : 200)

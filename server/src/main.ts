@@ -52,6 +52,7 @@ app.use(requestLog);
 app.use('/api/metric',analyticsRoutes(accounts));
 app.use('/report',reportRoutes(accounts));
 app.use('/api/account', accountRoutes(accounts));
+app.get('/about',(_req,res)=>res.sendFile(path.resolve('client/public/about.html')));
 app.get('/health', (_req, res) => res.json({ ok: true }));
 if (process.argv[1]?.endsWith('.ts')) {
   const { createServer } = await import('vite');
